@@ -212,6 +212,18 @@ Both resolve the constructor via `window[name]`, so a template/control js must
 define a global `function <Name>Tmplt(...)` / `function <Name>Ctrl(...)` and end
 with `registerTmpltLoaded`/`registerCtrlLoaded`.
 
+**Load-order dependency (stock quirk).** `netmgmtList2Ctrl.js`, `carplayList2Ctrl.js`
+and `xmdataList2Ctrl.js` call `Object.create(List2Ctrl.prototype)` when the file
+loads. Their templates' `registerTmpltLoaded` control lists do not include
+`common/controls/List2` (for example `netmgmtList2Tmplt` lists only
+`apps/netmgmt/controls/netmgmtList2`). `Common.js` `registerCommonLoaded` preloads only
+StatusBar, LeftBtn, Wink, Button, Dialog3 and Sbn, so List2Ctrl is loaded only by a
+`List2Tmplt` screen. On the unit, every path to these screens passes a List2Tmplt
+screen first (Settings, Applications or Entertainment), so the gap never shows.
+Opening one of them cold leaves the framework stuck in `loadingTmpltCtrls`. A
+simulator or skin test that jumps straight to these screens has to show a List2Tmplt
+screen first.
+
 ## Localization
 
 - Dictionary file: `<uiaId>AppDict_<lang>.js` — maps string ids (`text1Id`,
