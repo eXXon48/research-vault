@@ -12,6 +12,11 @@ The CMU150 is the Visteon/JCI generation of the Mazda Connect head unit, fitted 
 MX-5 ND Gen1. It is built on an i.MX6 Dual SoC with two Cortex-A9 cores at 996 MHz and runs
 Linux 3.0.35 with a BusyBox userland. At start-up, a GPIO check decides between two board
 variants (legacy and "WCP"), and each variant gets its own System Manager configuration.
+"WCP" stands for Wireless CarPlay. The WCP board is a separate model, `MAZDA_68_CMU`
+(FCC ID `NT8-MAZDA68CMU`); the legacy board is `MAZDA_GEN_65_CMU`. Both are certified for
+2.4 GHz Wi-Fi only ([[Wi-Fi and Bluetooth]]). By community reports, the WCP board is fitted
+from about late 2020 (EU CX-3, some 2021 Mazda6 and MX-5), and wireless CarPlay needs that
+board plus firmware 74.00.x; a legacy board with the same firmware stays wired-only.
 
 Related: [[Wi-Fi and Bluetooth]], [[Firmware Update]], [[Partitions and Storage]],
 [[Native Binary Support]].

@@ -28,6 +28,16 @@ scans come back empty, because both radios share the chip and the antenna.
   - The antenna is a printed L-shaped trace on the board edge.
   - The module carries one small front-end IC. This is consistent with the single-band NVS
     profile below.
+- The wireless CarPlay variant is a separate model: `MAZDA_68_CMU`, FCC ID `NT8-MAZDA68CMU`
+  (Visteon, granted 2020-03-24). Its grant is also 2.4 GHz only (BT 2402–2480 MHz, WLAN
+  2412–2462 MHz, no UNII). The Mazda Canada declaration of conformity lists both models as
+  2.4 GHz: `MAZDA_GEN_65_CMU` without wireless CarPlay, `MAZDA_68_CMU` with it. Wireless
+  CarPlay on this platform therefore runs over a 2.4 GHz access point.
+  - <https://fccid.io/NT8-MAZDA68CMU>
+  - <https://www.mazda.ca/en/digital-owners-manual/2023/cx-5/contents/09090107.html>
+- The firmware image has the same Wi-Fi path for both boards: only the `wl12xx`, `wl1251` and
+  `rt2x00` drivers, one `start_wifi.sh` without arguments, and `check-config.sh` calibrating
+  every board from the single-band `TQS_S_2.6.ini`.
 
 ### Driver and firmware
 
@@ -35,10 +45,83 @@ scans come back empty, because both radios share the chip and the antenna.
 |---|---|
 | Chip | TI WiLink `wl12xx`, SDIO (`SDIO_ID=0097:4076`) |
 | Driver | `wl1271_sdio`, backport `ol_R5.SP8.01` |
-| Firmware | Rev 7.3.10.0.142 |
+| Firmware | Rev 7.3.10.0.142 (see the blob table below) |
 | BT codec link | `wl1285q-bt` |
 | Tools | stock `/usr/sbin/iw`, `/usr/sbin/hostapd`; interface modes include `AP` |
 | Client mode | `wpa_supplicant -c /data/nms/wpa_supplicant-wlan0.conf -i wlan0 -D nl80211` |
+
+Firmware blobs in `/lib/firmware/ti-connectivity/`:
+
+| File | Version | Size (bytes) | Used by the driver |
+|---|---|---|---|
+| `wl128x-fw-4-sr.bin` | Rev 7.3.10.0.142 | 373172 | yes (single role) |
+| `wl128x-fw-4-mr.bin` | Rev 7.5.7.0.50 | 361756 | yes (multi role) |
+| `wl128x-fw-4-plt.bin` | 7.3.10.0.142 | 354280 | yes (production test) |
+| `wl128x-fw-multirole-roc.bin` | Rev 7.3.3.0.79 | 283856 | no |
+| `wl128x-fw-multirole-plt.bin` | 7.3.3.0.79 | 271064 | no |
+
+`wl12xx.ko` requests only the `wl128x-fw-4-{sr,mr,plt}.bin` names (plus the wl127x names and
+`wl1271-nvs.bin`); the two `multirole-*` files are not referenced. The `sr`/`mr` versions match
+the last WL128x releases in upstream linux-firmware (`wl128x-fw-5-sr` 7.3.10.0.142,
+`wl128x-fw-5-mr` 7.5.7.0.50; later files are WiLink8 `wl18xx` only), so no newer public WL128x
+firmware exists. The upstream `fw-4` files are older (7.3.5.0.98 / 7.5.2.0.15), and the
+upstream `fw-5` files target the mainline driver API and differ in size from the stock blobs.
+Source: linux-firmware `WHENCE`.
+
+### Driver sources
+
+| Component | Stock module | Version in the module | Public source |
+|---|---|---|---|
+| Wi-Fi | `wl12xx.ko`, `wl12xx_sdio.ko`, `compat.ko`, `mac80211.ko`, `cfg80211.ko` | `Compat-wireless backport release: ol_R5.SP8.01`; `Backport based on wl12xx.git ol_R5.SP4.01-2-g1aa2c8e` | TI-OpenLink `wl12xx`, `compat`, `compat-wireless` on GitHub. Newest public tag `ol_R5.SP7.01` (2013-12-16). No `ol_R5.SP8*` tag is public. |
+| BT transport | `st_drv.ko`, `tty_hci.ko` (TI shared transport, GPL) | 3.0.35 in-tree | mainline `drivers/misc/ti-st` |
+| BT UART | `hci_uart.ko` | 3.0.35 in-tree | mainline |
+| BT SCO audio | `snd-soc-wl1285q.ko` (`wl1285q.c`), `snd-soc-imx-wl1285q.ko` (`imx-wl1285q.c`) | license GPL, author XS Embedded | not published; GPL source only on request from the vendor |
+
+The Wi-Fi driver code itself is from `ol_R5.SP4.01` (2012); only the compat layer carries the
+SP8.01 label. The public `ol_R5.SP7.01` wl12xx tree is therefore newer driver code than the stock
+one. Mainline `wl12xx` through the kernel backports project is not an option: backports require
+kernel 4.2 or later for wl12xx, the unit runs 3.0.35.
+
+The stock base commit `1aa2c8e` sits on a side branch: `ol_R5.SP4.01` plus two commits
+(`cfg80211: consider security during scan results update`, `wl12xx:support ap a2dp coex`).
+`ol_R5.SP7.01` adds seven commits over it, all fixes, about 130 changed lines:
+
+- `wl12xx: fix unsafe dereference of the wlvif`
+- `wl12xx: don't switch channel on disconnected vifs`
+- `mac80211: remove spurious warning on recovery`
+- `mac80211: don't allow BA session actions during reconfig`
+- `wl12xx: fix arp resp template for TSN mode`
+- `wl12xx: fix TSN security type`
+- `wl12xx: add configuration for FW to reject ADDBA frames while host is in suspend mode`
+
+None of them concerns Bluetooth coexistence, scan behavior during paging, or throughput.
+
+Sources: <https://github.com/TI-OpenLink/wl12xx/tags>,
+<https://github.com/TI-OpenLink/compat-wireless/tags>, <https://github.com/TI-OpenLink/compat/tags>.
+
+### Bluetooth init scripts
+
+Bluetooth runs over UART (`/dev/ttymxc3`, 115200 → 3000000 baud), not over TI shared transport:
+`/jci/bds/BdsConfiguration.xml` sets `tistsupport="false"`, `radioType="TI1283"`,
+`patchFile="/jci/bds/TI128x_INIT.bts"`, `wbsPatchFile="/jci/bds/TI128x_AVPR.bts"`.
+The audio path uses the board-specific ASoC modules `snd-soc-wl1285q.ko` and
+`snd-soc-imx-wl1285q.ko`; they have no upstream counterpart.
+
+| File | Script version | Date in header | Size (bytes) | Used |
+|---|---|---|---|---|
+| `/jci/bds/TI128x_INIT.bts` | `TI_P6_15.113`, automotive, LMP subversion `2b71`, PHY 3.26 | 2017-01-27 | 46078 | yes (`patchFile`) |
+| `/jci/bds/TI128x_TDEINIT.bts` | `TI_P6_15.111`, automotive, LMP `2b6f`, PHY 3.26 | 2016-11-29 | 46071 | test/RF configs |
+| `/jci/bds/TI128x_AVPR.bts` | AVPR 2.6 (wide-band speech) | 2012-06-13 | 35525 | yes (`wbsPatchFile`) |
+| `/lib/firmware/TIInit_10.6.15.bts` | `TI_P6_15.42`, LMP `2b2a`, PHY 3.22 | 2011-08-22 | 38144 | no (BDS does not reference it) |
+
+Both automotive scripts end with a vendor block for CMU power tables and codec settings
+(8 kHz narrow-band, 16 kHz wide-band speech).
+
+Newer scripts: the last public WL128x (ROM 6.0.15) script is `TIInit_10.6.15.bts` service pack
+2.14 (TI `ti-bt/service-packs`, last change 2015; mirror `TI-ECS/bt-firmware`, 2014). The
+automotive `TI_P6_15.113` in the firmware is newer than that and is customer-specific (WL1285Q
+has no public datasheet). No newer public Bluetooth patch exists for this chip. A public script
+would also drop the vendor power and codec block.
 
 ### Bands
 
@@ -86,12 +169,47 @@ starts ~5 s later. This repeats while the phone stays silent. During paging, Wi-
 return no BSS at all, even with the access point 2 m away. The first sighting of the access
 point comes in a gap between page attempts.
 
+### Coexistence controls
+
+- Datasheet: no public datasheet exists for WL1283 or WL1285Q (TI shipped WiLink 7 only to
+  selected customers; WL1285Q is a customized part).
+- Coexistence ("soft gemini") is configured by the Wi-Fi driver: `wl12xx_acx_sg_cfg` sends a
+  parameter table to the firmware at boot, `wl1271_acx_sg_enable` switches it on or off.
+- Runtime switch: sysfs attribute `bt_coex_state` on the wl12xx device (on/off only). There is
+  no runtime access to the individual parameters and no external config file; the table is
+  compiled into `wl12xx.ko` (`default_conf` in `main.c`).
+- The table has scan-related entries, among them `CONF_SG_ACL_ACTIVE_SCAN_WLAN_BR` = 10,
+  `CONF_SG_ACL_PASSIVE_SCAN_WLAN_BR` = 15, `CONF_SG_AUTO_SCAN_PROBE_REQ` = 170,
+  `CONF_SG_PASSIVE_SCAN_DURATION_FACTOR_HV3` = 200 (values from the public source at the stock
+  base commit `1aa2c8e`). It has no entry for Bluetooth paging.
+- Other module parameters: `ap_ch_is_dominant`, `bug_on_recovery`, `core_dump`, `debug_level`,
+  `fref`, `tcxo`, `fwlog`, `fwlog_mem_blocks`; sysfs `disable_sgi`.
+
 ### Weak-link symptoms in the log
 
 - scans that list no BSS at all;
 - `SME: Trying to authenticate` without `Associated`;
 - kernel `wl12xx: WARNING Unable to flush all TX buffers, timed out (timeout 500 ms`;
 - `CTRL-EVENT-DISCONNECTED ... reason=3 locally_generated=1` (the station leaves).
+
+### Power save and throughput
+
+Measured with a good link (signal -41 dBm, `tx bitrate: 72.2 MBit/s MCS 7`, 2.4 GHz) while
+Bluetooth paged a paired phone that did not answer (HFP `Disconnected->Connecting` every 10 s,
+each attempt about 5 s, see the coexistence section above):
+
+| Condition | Round trip to the access point | HTTP download |
+|---|---|---|
+| Power save on (the default, `iw dev wlan0 get power_save`) | 4-535 ms, average about 115 ms | 10 MB in 65 s (1.3 Mbit/s); 1.27 MB in 5.7 s |
+| Power save off (`iw dev wlan0 set power_save off`) | 4-136 ms, average 39 ms, 10 % loss | 10 MB in 61 s (1.3 Mbit/s) |
+
+A PC on the same access point sees 1-2 ms. Turning power save off lowers the latency but not
+the throughput, so the shared radio time taken by Bluetooth paging is the limit, not power
+save. TCP buffers are not the limit either: window scaling is on, `tcp_rmem` is
+`4096 17825792 41943040`. SSH from the unit to a PC on the same access point moves 15 Mbit/s
+(bound by SSH encryption on the CPU).
+
+A client that downloads packages must not give the whole transfer a short total timeout.
 
 ## Measurements
 
@@ -118,7 +236,7 @@ Firmware `cmu150_EU_74.00.324A`, legacy board.
 
 ## Open questions
 
-- Does the board's RF front-end (FEM) have a 5 GHz path? The single-band profile may reflect
-  the fitted FEM, not only a software setting.
+- Does the board's RF front-end (FEM) have a 5 GHz path? The single-band profile and the
+  2.4 GHz-only grants of both board variants point to no.
 - Why did the NVS test fail? A repeat needs a connection that does not go through `wlan0` and a
   log on persistent storage.
