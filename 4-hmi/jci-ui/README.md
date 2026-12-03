@@ -33,6 +33,8 @@ partition — no rootfs edit required.
 | 04 | [[04-app-anatomy]] | App directory layout, app skeleton, `BaseApp` lifecycle, `_contextTable`/`_messageTable`, the **menu dataList schema**, controls & templates, shared data, localization |
 | 05 | [[05-framework-modules]] | Per-module API tables: Utility, Localization, Multicontroller, Common, GuiConfig, ContextCategory, GuiResources, Log |
 | — | [[apps-inventory]] | All 42 apps + their context-category domains |
+| — | [[EcoStatus i-ELOOP display]] | `ecoenergy` i-ELOOP screen: vehicle-model graphics, `iELoopCntrlStatus` fields, charge and discharge states |
+| — | [[FM radio seek and Tune context]] | Which `fmradio` seek and tune events MMUI acts on in `NowPlaying` vs `Tune` |
 | — | [[Stock GUI in desktop Opera]] | Running the stock web root in desktop Opera 12.10 with stub sockets: frames to reach Home, screen data, differences from the unit |
 
 ## Fast facts (cheat sheet)

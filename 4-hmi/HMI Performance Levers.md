@@ -117,6 +117,12 @@ only sets:
 value back normalized to seconds (`0.15s`). Transition timings can therefore be rescaled in place,
 without a new stylesheet.
 
+**`alternate` in the shorthand.** In the same desktop Opera 12.10, the `animation` shorthand
+ignores the `alternate` direction keyword. Each cycle restarts from the first keyframe, so an
+`opacity: 1 → 0.3` animation jumps back to 1 instead of fading back. Write the full cycle in
+`@keyframes` (`0% { opacity: 1 } 50% { opacity: 0.3 } 100% { opacity: 1 }`) instead. Not yet
+checked on the unit's Opera build.
+
 ### GUI framework: logging cost
 
 `/jci/gui/framework/js/Log.js`, `Log.prototype._log`:
