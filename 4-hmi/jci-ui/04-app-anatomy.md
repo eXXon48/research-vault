@@ -108,6 +108,10 @@ Each key is a `ctxtId`; the value configures the screen. Fields seen in
         "MainMenuCtrl": { "selectCallback": this._selectCallbackHomeScreen.bind(this) }
     }
 },
+// MainMenuCtrl listens for "mousedown" on document.body for its whole life and only checks
+// _allowInput, not whether the Home template is shown. Content drawn over a hidden Home screen
+// (outside the framework's context switch) still feeds its press and release; a release on
+// the focused tile's position sends SelectNavigation and the like.
 "Entertainment" : {
     "leftBtnStyle": "goBack",          // left button behaviour
     "sbNameId": "Entertainment",       // status-bar name (dictionary id)
