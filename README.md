@@ -65,6 +65,7 @@ fine on GitHub. Part of [cmu-REvised](https://github.com/eXXon48/cmu-REvised).
 - [[Vehicle VIN]]: the D-Bus VIN method and model decoding
 - [[GPS (LDS)]]: Location Data Service, GPS serial port, receiver selection
 - [[Navigation SD and iGO]]: navigation SD detection and licensing
+- [[Organic Maps Data and Search Normalization]]: map file download paths, `.mwm` sections, map versions, search text folding
 
 ### 7. Access (`7-access/`)
 - [[SSH Access]]: sshd configuration, accounts, boot-time behaviour, firewall rules
