@@ -66,6 +66,7 @@ fine on GitHub. Part of [cmu-REvised](https://github.com/eXXon48/cmu-REvised).
 - [[GPS (LDS)]]: Location Data Service, GPS serial port, receiver selection
 - [[Navigation SD and iGO]]: navigation SD detection and licensing
 - [[Head-Up Display (HUD)]]: turn-by-turn guidance to the HUD over `com.jci.vbs.navi`
+- [[CarPlay Route Guidance]]: CarPlay turn-by-turn data path, iAP2 message layouts and the owner signal
 - [[Organic Maps Data and Search Normalization]]: map file download paths, `.mwm` sections, map versions, search text folding
 
 ### 7. Access (`7-access/`)

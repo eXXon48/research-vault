@@ -22,7 +22,7 @@ distance, a speed limit, recommended lanes and a street name, and the HUD render
 Any process with access to the system bus can call the same `com.jci.vbs.navi` methods. The service
 does not check which navigation source the data comes from.
 
-Related: [[Vehicle Data (VBS)]], [[Navigation SD and iGO]], [[GPS (LDS)]].
+Related: [[Vehicle Data (VBS)]], [[Navigation SD and iGO]], [[GPS (LDS)]], [[CarPlay Route Guidance]].
 
 ## D-Bus interface `com.jci.vbs.navi`
 
