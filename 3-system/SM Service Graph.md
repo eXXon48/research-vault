@@ -60,6 +60,7 @@ Sources:
 | `<connection type="service">` | lists peers; does not order the start |
 | `ready_flag` | the service counts as `STARTED` when this path exists: a `/tmp/dbus/<name>` file written by the D-Bus tracker (`xsesvc2dbus_service`, `audio_*`), or a POSIX mqueue (`dmserver` → `/dev/mqueue/ipc13398-0`, `dsp` → `ipc12415-0`) |
 | `pid_file` / `external` | SM adopts a process started outside SM (`lvds_service`, `dbus_service`, `dbus_hmi`, `nativeguictrl`, `vim_app`) |
+| `<environ_var env_name="K" env_value="V"/>` (child of `<service>`) | sets an environment variable for that service only (`sm_ReadConfigServiceEnvironmentVar`, `EnvironmentManager` in `/jci/sm/sm`); the stock files use none. Works for `LD_PRELOAD` into a `jci_service` launcher process |
 | `exit_allowed` / `started_after_exit_allowed` | the process may exit after start without counting as a crash (scripts; `mdnsd`, which forks and exits) |
 | `autorun="no"` | started only on request; for example MMUI starts `tranlogo` |
 
