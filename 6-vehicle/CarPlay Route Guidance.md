@@ -101,11 +101,26 @@ Strings are copied as raw bytes from iAP2 (UTF-8), each followed by a 16-bit len
 
 | Offset | Type | Field |
 |---|---|---|
+| `0x00` | u32 | message id |
 | `0x14` | u32 | device handle |
-| `0x1c` | u32 | first field of the update (route state) |
+| `0x1c` | u32 | valid-field flags |
+| `0x20` | u16 | component id |
+| `0x24` | u32 | route state: `0` no route, `1` route set, `2` arrived, `3` loading, `4` locating, `5` rerouting, `6` proceeding to route |
+| `0x28` | u32 | maneuver state |
+| `0x2c` | char[256] | current road name, length u16 at `0x12c` |
+| `0x12e` | char[256] | destination name, length u16 at `0x22e` |
+| `0x230`, `0x234` | u32 | estimated time of arrival (two words) |
+| `0x238`, `0x23c` | u32 | time remaining to destination (two words) |
+| `0x240` | u32 | distance remaining |
+| `0x244` | char[256] | distance remaining as displayed, length u16 at `0x344` |
+| `0x348` | u32 | distance remaining display units |
 | `0x34c` | u32 | distance to next maneuver, metres |
-| `0x458` | u16[] | maneuver list (indexes of upcoming maneuvers); `[0]` is the next one |
+| `0x350` | char[256] | distance to next maneuver as displayed, length u16 at `0x450` |
+| `0x454` | u32 | distance to next maneuver display units: `0` km, `1` mi, `2` m, `3` yd, `4` ft |
+| `0x458` | u16[255] | maneuver list (indexes of upcoming maneuvers); `[0]` is the next one |
 | `0x656` | u16 | number of entries in the maneuver list (at most 254) |
+| `0x658` | u16 | maneuver count of the route |
+| `0x65a` | u8 | guidance visible in the phone app |
 
 ### Route guidance maneuver update, `0x8059`, 840 bytes
 
@@ -113,14 +128,19 @@ Strings are copied as raw bytes from iAP2 (UTF-8), each followed by a 16-bit len
 |---|---|---|
 | `0x14` | u32 | device handle |
 | `0x1c` | u32 | valid-field flags: `0x10` road name present, `0x800` roundabout junction |
+| `0x20` | u16 | component id |
 | `0x22` | u16 | maneuver index |
 | `0x24` | char[256] | maneuver description |
 | `0x124` | u16 | description length |
 | `0x128` | u32 | maneuver type (iAP2 enumeration) |
 | `0x12c` | char[256] | road name after the maneuver |
 | `0x22c` | u16 | road name length |
+| `0x230` | u32 | distance between maneuvers |
+| `0x234` | char[256] | distance between maneuvers as displayed, length u16 at `0x334` |
+| `0x338` | u32 | distance between maneuvers display units |
 | `0x33c` | u32 | driving side: `0` right-hand traffic, `1` left-hand traffic |
 | `0x340` | u32 | junction type: `0` intersection, `1` roundabout |
+| `0x344` | s16 | junction element angle |
 | `0x346` | s16 | exit angle, degrees: `0` straight, negative left, positive right |
 
 The phone resends the whole maneuver list from index 0 after every route recalculation, so the
