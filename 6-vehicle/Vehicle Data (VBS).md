@@ -93,7 +93,7 @@ files; no live capture).
 
 ## Open questions
 
-- D-Bus method and signal signatures and value scaling (the client libraries ship no introspection
-  XML).
+- Value scaling per signal. The client libraries ship no introspection XML, but the modules in
+  `/jci/vbs/modules/` do (see [[Head-Up Display (HUD)]] for `com.jci.vbs.navi`).
 - Update rate per signal.
 - Whether `WheelSpeedNotification` carries per-wheel speeds.

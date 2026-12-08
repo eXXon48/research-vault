@@ -52,6 +52,34 @@ The two handlers receive messages from the NNG engine (`/com/jci/navi2NNG`, `/co
   `/jci/nng/license_EU/Visteon_Mazda_UK_TMC_TrafficMaster.lyc`, is a TMC traffic license, not the map
   license.
 
+## HMI without a stock navigation card
+
+- **NAV key.** The commander's NAV key goes from the input path to MMUI directly. It does not pass
+  through the GUI's `framework.sendEventToMmui`, unlike Home → Navigation (`system` /
+  `SelectNavigation`). The MMUI system UIA handles the hardkey. While Android Auto or CarPlay
+  turn-by-turn is active, the key goes to that projection. Otherwise MMUI raises
+  `Global.IntentNavi` to the `emnavi` UIA (`libjciuiaemnavi.so`). With no valid stock navigation
+  card, it logs "The Navigation is not available.Entering the Compass..." and opens the `emnavi`
+  app in context `Compass` (`/jci/gui/apps/emnavi`, template `CompassTmplt`). The GUI sees only
+  that context change.
+- **Card notices.** The `emnavi` GUI app shows the nav-card notices from the MMUI message
+  `TimedSbn_SDCardStatus`. Its `payload.status` is `Inserted`, `Removed` or `Invalid`.
+  `_TimedSbnMsgHandler` passes each one to `framework.common.startTimedSbn("emnavi", "emnaviSDCardSbn", ...)`
+  with `text1Id` `SDCradInserted`, `SDCradRemoved` or `SDCardInvalid` ("Invalid SD Card").
+  A card in the nav slot without stock map data gives `Invalid`.
+- **App instance.** The GUI framework creates an app in `GuiFramework.prototype._initApp(uiaId)`
+  (`new window[uiaId + "App"](uiaId)`, then `appInit()`, then stored in `_appInstances[uiaId]`).
+  `emnaviApp.appInit` builds `this._contextTable` and `this._messageTable` with bound handlers.
+  `BaseApp` reads `_contextTable[ctxtId]` again at each step of a transition (template name,
+  `readyFunction`, context in/out functions), so an entry replaced after `appInit` takes effect
+  on the next transition. The common template `NoCtrlTmplt` (no controls) is a valid empty
+  replacement; the system app uses it for its logo animations.
+- **Compass refresh.** Location updates call `_populateCompass` while the current context is
+  `Compass`. It writes to `_currentContextTemplate.compassCtrl` without a check, so it throws if
+  the template has no compass control.
+- **Home.** The status bar's Home button sends `common` / `Global.IntentHome`. Home is the
+  `system` app, context `Home`.
+
 ## Verified on
 
 Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis).
