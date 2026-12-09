@@ -50,6 +50,10 @@ Related: [[Display Architecture]], [[SM Service Control (smctl)]], [[SM Service 
 Opera (`/jci/opera/opera -u /jci/gui/index.html`) is pinned to core 1 only, together with `JVMM`,
 `jciTds`, `carplayd`, `aap_service` and the audio setup services.
 
+Processes started from an SSH login inherit the mask of the SSH daemon, which runs under the
+default core 0 mask. A CPU-heavy process started that way runs on core 0 only; `taskset 0x3 <cmd>`
+lets it use both cores.
+
 ### System Manager: services started in the EU configuration
 
 - `autorun="no"` in stock: `tranlogo`, `quicktranlogo`, `exitlogo`, `NNG`, `jcixm`, `jciXMDATA`,

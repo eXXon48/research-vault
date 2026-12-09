@@ -52,6 +52,38 @@ The two handlers receive messages from the NNG engine (`/com/jci/navi2NNG`, `/co
   `/jci/nng/license_EU/Visteon_Mazda_UK_TMC_TrafficMaster.lyc`, is a TMC traffic license, not the map
   license.
 
+### Read speed of the internal slot
+
+The bridge enumerates as a USB 2.0 high-speed mass-storage device (`sda`, model string
+`Ultra HS-COMBO`, `read_ahead_kb` 128). Cold-cache reads from a vfat card with the HMI running
+(busybox `dd`, timed with `/proc/uptime`):
+
+| Access | Result |
+|---|---|
+| Sequential, `bs=1M` and `bs=128k`, 64–96 MB | about 15.7 MB/s, the same in both runs |
+| Random, 4 KiB per read | about 2.8 ms per read (dd process overhead subtracted) |
+| Random, 64 KiB per read | about 6.7 ms per read, about 9.5 MB/s |
+
+Sequential throughput is in the range of an SD card in High Speed mode behind a USB 2.0 bridge;
+a faster (UHS) card is not expected to read much faster in this slot.
+
+### Read pattern on the card
+
+The cost of a read from the card is mostly per request, not per byte (see the random-read times
+above). Measured with an application that reads map files from the card at random offsets
+(cold cache, HMI running):
+
+- **stdio buffering.** `stat` on a vfat file reports `st_blksize` 16 KiB (the cluster size), so a
+  `FILE *` reader fills a 16 KiB buffer on every miss. Small random reads (1 KiB) through stdio
+  turned 17 MB of requested data into about 260 MB read from the card. With the stream set to
+  unbuffered (`setvbuf(f, NULL, _IONBF, 0)`) the same workload read 249–268 MB instead of
+  358–422 MB in total and finished about 8 % faster.
+- **Memory-mapped files.** A page fault on a mapped file reads `read_ahead_kb` (128 KiB).
+  `madvise(MADV_RANDOM)` on the mappings cut the bytes read but tripled the number of requests,
+  and the workload got slower. `MADV_WILLNEED` on large mappings reads data that is never used.
+- **Page cache.** With about 210 MB free under the HMI, a second identical run read the same
+  amount from the card again; a working set of a few hundred MB does not stay cached.
+
 ## HMI without a stock navigation card
 
 - **NAV key.** The commander's NAV key goes from the input path to MMUI directly. It does not pass
@@ -82,7 +114,8 @@ The two handlers receive messages from the NNG engine (`/com/jci/navi2NNG`, `/co
 
 ## Verified on
 
-Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis).
+Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis). Read speed: measured on a unit
+with that firmware, vfat card.
 
 ## Open questions
 

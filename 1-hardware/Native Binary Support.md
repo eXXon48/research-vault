@@ -45,6 +45,38 @@ arm-linux-musleabi-gcc -static -no-pie -fno-pie -O2 -Wall -o probe probe.c
 
 A small C probe builds to about 86 KB.
 
+### Dynamic binaries against the stock libraries
+
+A static musl binary cannot load the stock GPU or Wayland libraries (they are glibc shared
+objects). To use them, build a dynamic glibc binary that targets glibc 2.11. `zig cc` /
+`zig c++` (0.14) can do this without a sysroot:
+
+```sh
+zig c++ -target arm-linux-gnueabi.2.11 -mcpu=cortex_a9 -O2 -o app app.cpp \
+  libEGL-wl.so libGLESv2-wl.so libwayland-client.so.0.2.0 -Wl,--allow-shlib-undefined
+```
+
+- Result: soft-float EABI5, interpreter `/lib/ld-linux.so.3`, highest symbol version
+  `GLIBC_2.7`, `Tag_FP_arch: VFPv3`.
+- zig links its own libc++ statically, so C++20 (including `std::format` and `std::thread`)
+  works; the stock `libstdc++.so.6.0.14` (gcc 4.5) is not used.
+- Link against the real `.so` files copied from the rootfs (the stock symlinks do not survive a
+  copy to NTFS). `--allow-shlib-undefined` skips the transitive dependencies of those libraries.
+- Add `-D_FILE_OFFSET_BITS=64` when the code needs 64-bit `off_t`; glibc 2.11 supports it.
+- The binary can be smoke-tested on a PC with `qemu-arm-static -L <copy of the unit's /lib and
+  /usr/lib>`.
+
+### Floating point and integer division
+
+- The stock `libm` is built for the soft-float ABI: every call passes doubles in core registers
+  and is noticeably slower than inline VFP code. Math-heavy code runs faster with its own `libm`
+  (for example musl's) compiled for VFPv3 and linked statically.
+- The Cortex-A9 has no hardware integer divide (`/proc/cpuinfo` lists no `idiva`/`idivt`).
+  Integer division goes through a library helper (`__aeabi_idiv`, `__aeabi_uldivmod`); 64-bit
+  division is the slowest. Hot loops should avoid it or divide in 32 bits.
+- musl `libm` must not be built with `-ffast-math`: the rounding functions (`floor` and others)
+  rely on exact IEEE behaviour and return wrong results under it.
+
 ## uinput
 - The stock image has no `evemu`, `uinput`, `evtest` or `getevent` tools. BusyBox provides
   only `devmem` ([[devmem]]). Creating an input device through `/dev/uinput` requires a
