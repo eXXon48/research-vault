@@ -53,6 +53,7 @@ fine on GitHub. Part of [cmu-REvised](https://github.com/eXXon48/cmu-REvised).
 - [[HMI Performance Levers]]: CPU, SM, Opera and framework settings that affect HMI speed
 - [[Touch Speed Restriction]]: how touch input is disabled while driving
 - [[Screen Capture]]: `/usr/bin/screenshot` and video recording
+- [[Stock Dialog Tool (jci-dialog)]]: modal YES/NO dialogs on the HMI from a shell
 
 ### 5. Audio and display (`5-audio-video/`)
 - [[Audio Architecture]]: audio stack, ALSA devices, Audio Manager arbitration

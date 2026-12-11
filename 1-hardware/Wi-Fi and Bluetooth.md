@@ -123,7 +123,92 @@ automotive `TI_P6_15.113` in the firmware is newer than that and is customer-spe
 has no public datasheet). No newer public Bluetooth patch exists for this chip. A public script
 would also drop the vendor power and codec block.
 
-### Bands
+### Bluetooth profiles and network access
+
+Profiles enabled in `BdsConfiguration.xml` (`<serviceConfiguration>`): Handsfree, Audio Sink,
+PIM client (phonebook), Message client, File server (OPP inbox `/tmp/inbox/telecom`), and serial
+ports for Phone Gateway, Wireless iAP, JCI Reflash Server, Pandora, Stitcher, AHA Radio and
+Android VDT (drive-log transfer to a phone app, used by `jciVdtcon`; see [[Drive Record app (vdt)]]).
+Wireless CarPlay has its own UUID entry.
+
+Network over Bluetooth (DUN and PAN) is present in the stack but switched off in stock firmware:
+
+| Layer | State |
+|---|---|
+| `libbluego.so` | has `DUN_*` (with `AT+CGDCONT` dialing) and `BNEP_*` (PAN) |
+| `bds` / `libjcibds.so` | exports `BDS_NetworkClient_Connect`, `…_ConnectAuthenticated`, `…_Disconnect`, `…_GetAccessPointList`, `…_GetAccessPointCurrent` |
+| `BdsConfiguration.xml` and the three `BdsTde*` test configs | `<networkClient … enabled="false" panDisable="true">` |
+| kernel | `net/bluetooth/bnep/bnep.ko` present; no stock script loads it |
+| PPP | `pppd` and `ppp_*.ko` present; `/jci/scripts/load_ppp_modules.sh` is not called |
+| consumers | no stock binary outside the BDS libraries calls the NetworkClient API |
+
+The unit does not request a phone's Bluetooth tethering in stock firmware.
+
+PAN path inside `bds` (`./service/network/bds_networkclient.c`):
+
+- On connect, `startTunTap` opens `/dev/net/tun` and creates a TAP interface `bnep%d`, then runs
+  `ifconfig <if> hw ether <addr> mtu 1400 up` and `udhcpc -i <if> -q -f -t 10 -n&`.
+- DUN instead runs `/usr/sbin/pppd … defaultroute`.
+- The kernel BlueZ module `bnep.ko` is not used: Bluetooth runs on the userspace Bluego stack.
+- TUN is built into the kernel: `/dev/net/tun` (char 10,200) exists on a running unit with no
+  `tun` module loaded.
+
+D-Bus: `com.jci.bds` exposes one method, `SendCommand(u type, (ay) data)`; client library
+functions in `libjcibdsdbusclient.so` wrap it.
+
+| Function | `type` | `data` |
+|---|---|---|
+| `BDS_MethodNetworkClientPanConnect(conn, id)` | `0x51` | 44 bytes: `u32 type`, `u32 length (44)`, 36-byte service/device identifier |
+| `BDS_MethodNetworkClientDunConnect(conn, id, dial, apn, user, pass)` | `0x51` | 0x170 bytes: header, identifier, dial code, APN, user, password |
+| `BDS_MethodNetworkClientDisconnect(conn, id)` | `0x52` | 44 bytes, as PAN |
+| `BDS_MethodConnect(conn, id)` | `0x1d` | 44 bytes, as PAN |
+| `BDS_MethodEnableService(conn, id)` | `0x55` | 44 bytes, as PAN |
+
+Results come back as `SignalNetworkClientConnected_cb` / `SignalNetworkClientDisconnected_cb`.
+
+The stock test client `/jci/bds/bdsdbustest` (interactive) calls these: its network menu lists
+DUN carrier presets and `10. Pan Connection`.
+
+DNS gap: the stock `udhcpc` script (`/usr/share/udhcpc/default.script`) writes
+`/var/run/resolv.conf` (`/var` links to `/tmp/var`), while the resolver reads `/etc/resolv.conf`,
+which links to `/tmp/resolv.conf` (written by the Wi-Fi setup). A lease on `bnep0` sets the address
+and default route but not the DNS servers the system uses.
+
+#### PAN on a unit (74.00.324A, Android phone with Bluetooth tethering)
+
+Prerequisite: the `networkClient` entry enabled with `panDisable="false"`, then a restart (bds
+copies the configuration to `/tmp/BdsConfiguration.xml` at start). With the phone paired and
+connected, one `bdsdbustest` session (env as above) brings PAN up:
+
+| Input | Meaning | Result |
+|---|---|---|
+| `1`, `3`, `1`, `1` | Connect: Network Client service, device 1 | `BDS_SIGOUT_CONNECTED (130)`, service 3, type 1024, Success |
+| `3`, `3`, `1`, `10` | Network client: PAN connect, device 1 | `BDS_SIGOUT_NETWORK_CLIENT_CONNECTED (195)`, Success |
+
+Without the connect step first, the PAN connect returns device id 0 and fails (status 103,
+network error 2).
+
+Outcome: `bnep0` up with MTU 1400, DHCP address from the phone, default route via the phone added
+**next to** the Wi-Fi default route. Observed behaviour:
+
+- The kernel still routed internet traffic through `wlan0` while both default routes existed.
+  Removing the `wlan0` default route and flushing the route cache moved traffic to `bnep0`;
+  the local Wi-Fi subnet route stays.
+- Outgoing frames above 1024 bytes are lost: `bds` reads the TAP device into a 1024-byte buffer
+  (`tuntapReadHandler`: `read(fd, buf, 0x400)`), so a longer Ethernet frame is truncated and
+  dropped. The IP MTU limit is therefore 1024 − 14 = **1010** (verified: a 1024-byte frame
+  passes, a 1025-byte frame does not). The stock `ifconfig ... mtu 1400` in `startTunTap` is above
+  that limit. Incoming frames are written to the TAP device at their full length, and the BNEP
+  L2CAP channel itself is registered with local MTU 5040 and minimum remote MTU 1691
+  (`BNEP_RegisterEx` in `libbluego.so`), so neither limits the size.
+- The phone's gateway address answers DNS; a public resolver in `/tmp/resolv.conf` also works.
+- The stock firewall (`INPUT` policy `DROP`, `RELATED,ESTABLISHED` accepted) does not block
+  outgoing connections over `bnep0`.
+- The Wi-Fi setup rewrites the `wlan0` default route and `/tmp/resolv.conf` while Wi-Fi stays
+  connected (seen within about 15 minutes), which moves traffic back to `wlan0`.
+- Measured 1 MB over HTTP: 8.5–8.8 s with MTU 1010 (about 120 KB/s), 10–13 s with MTU 900,
+  17 s with MTU 576. Ping RTT 85–510 ms, average about 250 ms.
+
 
 | | |
 |---|---|

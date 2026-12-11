@@ -56,9 +56,49 @@ Related: [[Hardware and Firmware]] ("Board variants and SM configuration"),
 | legacy | ST Teseo family | `$PSTM` proprietary sentences |
 | WCP | u-blox | UBX |
 
+### Reading the position over D-Bus
+
+The data interface lives on the JCI service bus (`unix:path=/tmp/dbus_service_socket`), not on the
+system bus. Bus name, object path and interface come from `/jci/lib/libjcilds-dbus-data-client.so`;
+field names come from the format strings of `lds-dbus-data-tester`.
+
+| Item | Value |
+|---|---|
+| Bus name | `com.jci.lds.data` |
+| Object path | `/com/jci/lds/data` |
+| Interface | `com.jci.lds.data` |
+| Methods | `GetPosition`, `GetLastKnownPosition`, `GetSatelliteInfo`, `GetGPSFirmwareVersion`, `GetUbloxDiag` |
+| Client library | `libjcilds-dbus-data-client.so` (`LDS_DATA_GetPosition`, ...); signals with signatures `(yy)`, `(iibiii)`, `(sibbbb)` |
+
+```sh
+dbus-send --address=unix:path=/tmp/dbus_service_socket --print-reply \
+  --dest=com.jci.lds.data /com/jci/lds/data com.jci.lds.data.GetPosition
+```
+
+`GetPosition` reply, in order:
+
+| # | Type | Field |
+|---|---|---|
+| 1 | `int32` | position accuracy (fix quality) |
+| 2 | `uint64` | UNIX timestamp, UTC |
+| 3 | `double` | latitude, degrees |
+| 4 | `double` | longitude, degrees |
+| 5 | `int32` | altitude, m |
+| 6 | `double` | heading |
+| 7 | `double` | velocity |
+| 8 | `double` | hDOP |
+| 9 | `double` | vDOP |
+
+`GetLastKnownPosition` returns `uint64` timestamp, latitude, longitude.
+
+- The call is a plain query and works while the HMI runs.
+- Observed indoors on a bench unit: accuracy 2, timestamp 0, hDOP about 24 (weak fix). The
+  timestamp stays 0 while the system clock is not set.
+
 ## Verified on
 
-Stock rootfs of firmware `cmu150_EU_74.00.324A`.
+Stock rootfs of firmware `cmu150_EU_74.00.324A`. The D-Bus query was run on a live unit with that
+firmware.
 
 ## Open questions
 

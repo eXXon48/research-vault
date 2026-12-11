@@ -234,7 +234,16 @@ screen first.
   `sbNameId`) to localized text. Centralized apps load from `resources/js/<uiaId>/`;
   others from `apps/<uiaId>/js/`. Which path is decided by
   `guiResources.DICTIONARY_LIST[uiaId]` (see [[05-framework-modules]]).
-- 36 languages ship (e.g. `en_US, de_DE, fr_FR, ru_RU, ja_JP, zh_CN, …`).
+- 38 UI language dictionaries ship (`apps/system/js/systemAppDict_<code>.js`): `ar_SA bg_BG cs_CS da_DK de_DE
+  el_GR en_AU en_UK en_US es_ES es_MX et_EE fi_FI fr_CN fr_FR he_IL hr_HR hu_HU id_ID it_IT ja_JP lt_LT lv_LV
+  ms_MY nl_NL no_NO pl_PL pt_PT ro_RO ru_RU sk_SK sr_RS sv_SE th_TH tr_TR zh_CN zh_TW`. Note the non-ISO
+  codes: Czech is `cs_CS`, Canadian French `fr_CN`. Brazilian Portuguese has no dictionary of its own
+  (its keyboard maps to `pt_PT`).
+- `fr_CN` is a separate Canadian French translation, not a copy of `fr_FR`: all 18 app dictionaries that
+  have both differ (in `systemAppDict`, 29 of the 88 lines differ, e.g. Courriel vs Email, Relations vs Contacts,
+  no space before `?`).
+- `en_AU` is close to `en_UK` (in `systemAppDict`, 6 differing lines against 14 against `en_US`; e.g.
+  "Reconnecting Bluetooth Audio to resume" vs "Reconnecting Bluetooth Audio"), but still a file of its own.
 - Look up at runtime via `framework.localize.getLocStr(defaultAppName, stringId, subMap)`.
 
 ## Context category (domain)

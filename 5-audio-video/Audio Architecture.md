@@ -107,6 +107,26 @@ Each is a thin JS UI only (`<name>App.js`, CSS and a logo). Their AM stream name
 `Stitcher`, `AHA`) use the Bluetooth-audio mux input, and the AM has no network audio engine for
 them. The unit does not stream these services from the internet itself.
 
+### Decoders and hardware blocks
+
+Audio decoding is software only. The Freescale GStreamer 0.10 plugins in
+`/usr/lib/gstreamer-0.10/libmfw_gst_*dec.so` wrap ARM-optimized codec libraries from
+`/usr/lib/imx-mm/audio-codec/`: MP3 (`lib_mp3_dec_arm12_elinux.so`), Ogg Vorbis
+(`lib_oggvorbis_dec_arm11_elinux.so`), AAC, AAC+, AMR, BSAC, FLAC, G.711 and G.723.1. All of them run
+on the CPU. The plugins also link `libfslvpuwrap.so.3`, but the VPU decodes video only. WAV is read by
+`aplay` and by `wavparse`. `libvorbisfile`, `libogg`, `libsndfile`, `libopus` and `libspeexdsp` are
+available to native programs. No GStreamer plugin for Opus is present.
+
+| Hardware block | Driver / library | Use |
+|---|---|---|
+| VPU | `libvpu.so.4`, `libfslvpuwrap.so.3` | video decode (H.264, MPEG-4, MPEG-2) |
+| GPU (Vivante) | `galcore.ko`, `libGAL.so` | 3D / 2D graphics |
+| IPU | `libipu.so` | colour conversion and scaling |
+| ASRC | `mxc_asrc.ko` | hardware sample-rate converter; not referenced by `asound.conf`, where `dmix_48000` resamples in software (`speexrate`) |
+| Audio codec | `snd-soc-tlv320aic310x.ko` | DAC behind `hw:0,0` |
+
+PCM at 48 kHz S16_LE reaches `dmix_48000` without any resampling.
+
 ## How to: feed audio from a native player
 
 A JS app alone cannot output sound. Two native approaches:
@@ -135,6 +155,5 @@ Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis).
 - Whether PCM written to `dmix_48000` directly always reaches the amplifier (amplifier mute and
   enable may be controlled by the AM), and how it interacts with an active stock source.
 - What uses the `Loopback2` card, and whether the AM reads from it.
-- Which codecs GStreamer 0.10 with the Freescale plugins decodes (MP3, AAC, FLAC, Opus).
 - Whether the writable `/data/asound.conf` is meant as a configuration surface.
 - The exact GStreamer pipeline that `libjciaudioplayer.so` builds.

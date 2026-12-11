@@ -274,9 +274,152 @@ control element carries the mux-input name. `AudioControl.setMux` switches the e
   `/jci/mmui/mmui_config.xml`, `/jci/sm/sm.conf`, compiled module `.so` files. None of them has a
   `/data` override. `/data/asound.conf` is the only audio configuration file on a writable path.
 
+### Navigation prompts (verified on a unit)
+
+A third-party client plays navigation prompts through the information mux with the stock
+`Navi` stream name. The `ServiceProvider.Request(methodName, jsonArgs)` calls, in order:
+
+```
+openSession          {"busName": <own bus name>, "objectPath": <own path>, "destination": "Cabin"}
+registerAudioStream  {"sessionId": N, "streamName": "Navi", "streamModeName": "",
+                      "streamType": "InfoMix", "focusType": "transient"}
+requestAudioFocus    {"sessionId": N, "requestType": "request", "forceReq": false}
+audioActive          {"sessionId": N, "playing": true}
+```
+
+Focus is granted and the AM selects the `NAVI` mux input. PCM written to `informationNavi`
+(`aplay -D informationNavi file.wav`, 48 kHz S16_LE) is heard. Whether and how much the entertainment source is lowered meanwhile is not measured.
+When done: `audioActive` with `"playing": false`, then `abandonAudioFocus {"sessionId": N,
+"reason": ""}` and `closeSession {"sessionId": N}`. A reboot also clears the session. This works
+while no stock navigation module has registered `Navi`.
+
+`Cabin` is the only destination in the loaded configuration (`audioMgr_ControlLogic_JCI.lua`,
+`audioMgr_SourceMatrix_JCI.lua`, `audioAmp_Config_JCI.lua`).
+
+Prompts play on the driver side only, by design. `informationNavi`, `informationNaviAlt`,
+`informationCarPlayAltAud` and `informationAndroidAutoAltAud` end in the `routeLeft*` PCMs, which mix
+the input to the left output channel and silence the right one ("route mono or stereo input to the
+left channel only"). The control logic has a `MuteDriversSideMedia` action, and media passes through
+`genericLRCrossover` → softvol `driversideMute` → `dmix_48000`; `asound.conf.RHD` swaps the channels
+in `genericLRCrossover` and its siblings. This setup mutes media on the driver side while a prompt
+plays.
+
+The mechanism, from the compiled control logic (`luac -l` of the `/usr/share/audio_management/*.lua`
+bytecode):
+
+- `srcMixList` = `Navi`, `NaviAlt`, `NAVIVOL`, `CPALTAUDIO`, `AAGuidance`, `AAGuidanceNoMix`. For
+  these streams `pre_gainedMIX` calls `MuteDriversSideMedia("mute")` and `pre_lostMIX` calls it with
+  `"unmute"`.
+- `MuteDriversSideMedia` calls `AudioControl.setMixer` with `{name: "Generic_Mixer",
+  coefficient: {input: g_driversSide, output: "out", value: 0 | 99}, unit: "percent"}`, then waits
+  0.35 s on mute. `g_driversSide` is `"left"`.
+- In `audioCtrl_Config_JCI.lua`, `Generic_Mixer` has the inputs `left` and `right` (default 99 each).
+  Its handler clamps the value to the element's volume range and writes it to the `Front Left` or
+  `Front Right` channel of the ALSA softvol `driversideMute`, which every ALSA entertainment path passes through (broadcast radio does not)
+  (`genericLRCrossover` → `driversideMute` → `dmix_48000`).
+- Separate from this, the amplifier gets a vehicle-bus `SourceSelect` for the `NAVI` / `CPALTAUDIO`
+  sources. A second source slot carries `DUCKING_OFF` unless `/tmp/user/duckingON.cpalt` exists; the
+  source matrix creates that file only for CarPlay alternate audio. Amplifier-side ducking is
+  therefore requested for CarPlay prompts only.
+
+Any client on the service bus can call `AudioControl.setMixer` on `Generic_Mixer` the same way, for
+example to lower both media channels to a partial level while a prompt plays instead of muting one
+side. The stock `pre_lostMIX` restores only the `left` input to 99.
+
+Details that matter when changing this behaviour:
+
+- `/etc/asound.conf` is a symlink to `/data/asound.conf`, which in turn is a symlink to
+  `/etc/asound.conf.LHD` or `/etc/asound.conf.RHD` on the read-only rootfs. SM service
+  `audio_config` (`/jci/am/audioconfigupdate.sh`) creates it by software flavor, and only when
+  `/data/asound.conf` does not exist yet (`cmu150_EU` → LHD). The file ALSA reads is the rootfs
+  template.
+- The two templates differ only in the `ttable` of `genericLRCrossover` and its siblings (left and
+  right swapped). The four `routeLeft*` PCMs are identical in both.
+- `routeLeft` ← `informationNaviVol`, `informationNaviAltVol`, `informationCarPlayAltAudVol`;
+  `routeLeft_CP_tel` ← `informationCarPlayTelAltAudVol`; `routeLeft_CP_siri` ←
+  `informationCarPlaySiriAltAudVol`; `routeLeft_AA` ← `informationAndroidAutoAltAudVol`. The first
+  three use `ttable.0.0 0.5`, `ttable.1.0 0.5`; `routeLeft_AA` uses `1.0` / `1.0`. `ttable.0.1` and
+  `ttable.1.1` (the right output) are `0.0` in all four. Setting them to the left-output values does
+  **not** centre the prompt (measured, see "Information path in hardware" below); it only halves the
+  level of channel 0 in the three `0.5` routes.
+- `driversideMute` is a softvol with `min_dB -100.0`, `max_dB 0.0`, `resolution 100`. The
+  `Generic_Mixer` handler clamps the value to the element's `volrange` and writes it as the raw
+  control value, so `99` = 0 dB and one step is about 1 dB (`89` ≈ -10 dB).
+- The audio manager loads the `-l` file with `loadfile(path)`, calls the chunk with the argument
+  `"module"` and asserts that the result has `ControlLogic`. If `loadfile` fails it logs
+  `WARNING: Project control logic not loaded, no control logic used` and runs without control logic.
+  The `-l` path comes from the `audio_manager` line of `/jci/sm/sm.conf` (identical line in
+  `sm_WCP.conf`); that service has `reset_board="yes"`.
+- In the control logic chunk, `pluginCmds_AudioCtrl` and `socket` are locals set once from
+  `require` and `g_driversSide` is the constant `"left"`; none is reassigned later.
+  `MuteDriversSideMedia(args)` takes `args[1]` = `"mute"` | `"unmute"` and `args[2]` = stream name,
+  and sleeps 0.35 s after a mute for every stream. It is upvalue `MuteDriversSideMedia` of
+  `M.init`, which reads it when building the event tables, so replacing that upvalue before `init`
+  runs (`debug.setupvalue`, Lua 5.1) changes the action for every stream in `srcMixList`.
+
+### Information path in hardware (measured on a unit)
+
+- The information (navigation prompt) path plays **only channel 0 of `hw:0,0`, on the driver-side
+  speakers**. With AM focus held for a `Navi` stream, a stereo test signal written through
+  `asymed` with audio in channel 1 only is not heard. Channel 1 of the information path goes nowhere,
+  so `routeLeft*` cannot centre a prompt, and the stock left-only routing is the only routing that
+  is heard at full level.
+- Without AM focus, PCM written straight into `dmix_48000` is not heard on either channel: the
+  information mux is closed until the AM selects it.
+- `driversideMute` sits only in the ALSA entertainment chains: `generic_asymed` and
+  `telephony_asymed` play through `genericLRCrossover` → `driversideMute` → `dmix_48000`; their
+  inputs are the entertainment-mux sources `entertainmentMl`, `entertainmentUsb`, `entertainmentBtsa`
+  and the CarPlay / Android Auto main audio. `asound.conf` has no PCM for the tuner (FM / DAB), so
+  broadcast radio does not pass `driversideMute`. A driver-side drop of radio during a prompt comes
+  from outside ALSA; how `Generic_Mixer` `right` sounds on USB / Bluetooth / phone-projection media
+  is not measured.
+- The amplifier service (`/usr/bin/audioAmp.lua` with `audioAmp_Config_JCI.lua`) is a generic
+  zone/knob service. Its knobs are volume and the audio profile (`Bass`, `Treble`, `Balance`,
+  `Fade`, `CenterPoint`, `AutoPilot`), sent to the vehicle bus (`vbs_SetVolume`,
+  `vbs_SetAudioProfile`). It has no per-source position or navigation-channel setting; `Balance` /
+  `Fade` move every source at once.
+- A navigation prompt is announced to the external amplifier on the vehicle bus as an interrupt
+  source. On focus the AM sends `SourceSelect(["NAVI","NONE","NONE","NONE","NONE","NONE"])`
+  (`Source1 = NAVI`); the amplifier answers `Source Select[SourceIndex = DAB, InterruptIndex = NAVI,
+  DuckingState = NONE]`. On focus loss it sends `SourceOff = NAVI` (fourth parameter) and the
+  amplifier reports `InterruptIndex = NONE`. Mixing the prompt over the main source, and lowering
+  broadcast radio on the driver side, is done by the amplifier while `InterruptIndex = NAVI`. The
+  channel-0-only result above was measured in this state with DAB as the main source; with a CMU
+  media source (USB, Bluetooth, projection) as `SourceIndex` it is not measured.
+- `SourceSelect` is served by `com.jci.vbs.am` (`/com/jci/vbs/am`, module
+  `/jci/vbs/modules/libjcimod_am.so`). Of its six string arguments the module reads only `Source1`,
+  `Source2` and `SourceOff`; `Source3`, `CMU_Audio_Left` and `CMU_Audio_Right` are ignored.
+  `Source1` and `SourceOff` map to a source index; only `Navi`, `NAVIVOL` and `NAVI` map to the
+  navigation index, and only that index is sent to the amplifier as an interrupt (interrupt slot 1).
+  Every other name (`SYSVR`, `NAVIVR`, `RINGTONE_PROMPT`, `BTHFALERT`, ...) is sent as a main-source
+  change. The interrupt message has three states: on with ducking, on without ducking
+  (`Source2 = "DUCKING_OFF"`, used by the stock control logic for CarPlay alternate audio while
+  `/tmp/user/duckingON.cpalt` is absent), and off. The message carries no channel, position or level
+  field, so where the amplifier plays the interrupt is fixed in the amplifier.
+- Measured on a unit with DAB as the main source, the interrupt raised directly with `dbus-send`
+  and a prompt written straight into `dmix_48000`: the prompt is heard only from CMU channel 0,
+  on the driver side; channel 1 is silent. The driver-side radio drops while the interrupt is on
+  and returns about 3 s after `SourceOff`. With `Source2 = "DUCKING_OFF"` the result is the same,
+  and the amplifier reports `DuckingState = NONE` in both cases: this amplifier ignores the
+  no-ducking request. No `SourceSelect` argument centres the prompt or keeps the radio up.
+- Main-source switches measured the same way (radio stops in both, and comes back with
+  `SourceSelect(DAB, NONE, NONE, <source>)`): `RINGTONE_PROMPT` (reported back as `RINGTONEVOL`)
+  plays CMU stereo on the **rear** speakers only, channel 0 left and channel 1 right; `SYSVR` is
+  reported back as `RINGTONEVOL` too and sounds the same; `BTHF` (reported as `BTHF`) also plays
+  stereo on the rear speakers only, with or without `Source2 = "DUCKING_OFF"` (the module reads
+  `Source2` only for the navigation interrupt). The amplifier groups the other names: `NAVIVR`,
+  `BTRVR`, `EMAIL`, `PHONEBOOK`, `BTHFALERT` → `RINGTONEVOL`; `BTECA`, `BTECAALERT` → `BTHF`;
+  `SCREENREP` → `CMUMEDIA`. `ALARM` is its own source: the amplifier plays its FM tuner, and CMU
+  audio is not heard. After a series of such direct switches (bypassing the AM) the Bluetooth
+  hands-free link stopped connecting (`Connection Terminated By Local Host (0x16)`, BDS stuck in
+  `Disconnecting`) until a SafeReboot; the exact trigger is not isolated. `CMUMEDIA`
+  plays CMU stereo on the **front** speakers, channel 0 left and channel 1 right. The only source
+  that the amplifier mixes over broadcast radio is the `NAVI` interrupt.
+
 ## Verified on
 
-Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis).
+Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis). The navigation prompt sequence
+was run on a unit with that firmware.
 
 ## Open questions
 

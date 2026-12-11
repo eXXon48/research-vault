@@ -111,6 +111,28 @@ The two configurations differ in 13 places. The WCP configuration targets differ
 | `jciLDS` args | `…lds.xml` | `…lds.xml GPS=UBLOX`, plus dependency `stage_navi` |
 | one service | — | extra dependency `emmc_mount` |
 
+## Cellular connectivity
+
+The unit has no cellular modem and no SIM or eSIM. The stock rootfs contains no WWAN or modem
+drivers (`qmi_wwan`, `option`, `usb_wwan`, `cdc-wdm`), no modem manager, and no `AT+CPIN`,
+`AT+CREG`, `ICCID` or `IMSI` handling. The pieces that look cellular are not:
+
+| Item | What it is |
+|---|---|
+| `pppd`, `ppp_*.ko`, `/etc/ppp/` | stock PPP stack; `load_ppp_modules.sh` is not called by any stock script |
+| `AT+CGDCONT` strings, `DUN_*` symbols in `libbluego.so` | Bluetooth Dial-Up Networking: data through a paired phone |
+| `/dev/ttyACM0` → `/dev/ttyUSB0` link in `/jci/sxms/linkUSBDevices.sh` | USB ACM device for the SiriusXM service |
+| `TAU`, `jci-tausim.sh`, `xsesvc2dbus_tau` | radio-side unit bridged to `com.jci.vbs.radio` (also used by the AM and radio VBS modules); `jci-tausim.sh` toggles a simulation flag |
+
+Network access is through a phone (Bluetooth DUN, Android Auto, CarPlay) or Wi-Fi.
+
+USB network drivers that ship as modules in `/lib/modules/3.0.35/kernel/drivers/net/usb/`:
+`usbnet.ko`, `cdc_ether.ko` (CDC-ECM) and `cdc_ncm.ko` (CDC-NCM); `/etc/udev/rules.d/99-usbnet.rules`
+is present. RNDIS host and the `option` serial driver are not built (`CONFIG_USB_NET_RNDIS_HOST`,
+`CONFIG_USB_SERIAL_OPTION` unset), and there is no `usb_modeswitch`. A USB modem that enumerates
+directly as a CDC-ECM/NCM network device (router-style firmware) is therefore covered by stock
+drivers; one that needs mode switching, RNDIS, QMI or AT-command dialing is not.
+
 ## Firmware
 
 - `cmu150_EU_74.00.324A` is compatible with the MX-5 ND Gen1: the CX-5 and the MX-5 share the

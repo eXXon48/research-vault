@@ -49,7 +49,7 @@ is listed.
 | tutorial | Other | |
 | tv | Entertainment | |
 | usbaudio | Entertainment | |
-| vdt | Applications | Vehicle data? |
+| vdt | Applications | Drive Record (Vehicle Data Transfer): CAN drive-log recorder, hidden unless EOL-enabled; see [[Drive Record app (vdt)]] |
 | vehsettings | Settings | Vehicle settings |
 | vsm | Applications | Vehicle Status Monitor |
 | warnguide | Applications | Warning guide |

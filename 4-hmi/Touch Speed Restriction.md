@@ -35,6 +35,9 @@ the stock file, 8-space indent:
 | `_NoSpeedMsgHandler` | clears the state |
 | `getAtSpeedValue()` | reads the state |
 
+`Global.AtSpeed` and `Global.NoSpeed` carry no payload (no speed value); the at-speed state is a
+plain boolean.
+
 With the `"Global.AtSpeed"` line commented out, the HMI never enters the at-speed state.
 
 ### NVRAM layer

@@ -25,6 +25,12 @@ Observed engine behaviour on the unit:
   frames). Desktop Opera 12.10 does not show this. Moving it by `top` instead
   shows no stale regions in knob-focus frames; finger-drag scroll is not established.
 
+Opera's own directories are on the read-only rootfs: `/jci/opera/run-Opera` sets
+`OPERA_DIR=/jci/opera/opera_dir` and `OPERA_HOME=/jci/opera/opera_home/` (the profile:
+`opera.ini`, `input.ini`, `override.ini`, ...). The page therefore has no persistent web
+storage of its own; anything a GUI script must keep across a restart has to be written by a
+native process to a writable partition and read back over a socket.
+
 Implications that shape everything else:
 
 - **ES5-era JS only.** No `let`/`const` guarantees, no Promises, no `fetch`,

@@ -83,7 +83,10 @@ means "no data"):
   (`/jci/mmui/uia/libjciuiavdt.so`, `libjciuiaecoenergy.so`, `libjciuiaidm.so`,
   `libjciuiavehsettings.so`).
 - They receive derived values only: fuel economy (current, cumulative, average), eco-graph data,
-  i-DM assessments, and the speed-restriction state `Global.AtSpeed` / `Global.NoSpeed`.
+  i-DM assessments, and the speed-restriction state `Global.AtSpeed` / `Global.NoSpeed` (no
+  payload, boolean only).
+- `vdt` logs the VBS `vdt` signals into binary drive-log files under `/data/vdt/`; the GUI only
+  gets the file list and recorder state (see [[Drive Record app (vdt)]]).
 - No raw speed, RPM, yaw or wheel-speed stream reaches the Opera layer in stock firmware.
 
 ## Verified on

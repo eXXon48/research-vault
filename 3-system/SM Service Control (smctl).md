@@ -61,6 +61,8 @@ smctl exits 0 even when the command failed. The result is only in the text outpu
 | `affinity_mask` | core pinning: `0x01` = core 0 (the `<services>` default), `0x02` = core 1 |
 | User | without `user_account`, the service runs as `cmu`, which is uid 0 / gid 0 (`id`: `uid=0(cmu) gid=0(root)`) |
 | `autorun="no"` | the service is listed but not started at boot |
+| Environment variables | the same set for every service, Opera included (SM is Opera's parent), taken from `/etc/profile`: `HOME=/`, `XDG_RUNTIME_DIR=/tmp`, `JCI_HMI_BUS` / `JCI_SERVICE_BUS` (D-Bus sockets in `/tmp`), `LD_LIBRARY_PATH`, `PATH`, `WAYLAND_IVI_SURFACE_ID=2` |
+| Wayland | `WAYLAND_DISPLAY` is not set; Wayland clients fall back to `wayland-0`, the compositor socket `/tmp/wayland-0`, so a service can connect without extra setup. `WAYLAND_IVI_SURFACE_ID` is read only by stock native GUI binaries (`nativegui`, `lvds_blm/waylandClient`, `backupcam`), not by the Wayland or EGL libraries |
 
 syslog-ng reads both FIFOs as `pipe()` sources, program name `Std`: stdout at level `info`, stderr
 at level `err`. All lines go to the rotating RAM log (`/var/log/running_log/`). Lines at `err` and
