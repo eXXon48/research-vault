@@ -19,3 +19,10 @@ and repair research.
   produced by reverse engineering.
 
 Names and part numbers appear only to identify the hardware under study.
+
+## License
+
+Copyright 2026 eXXon48. The text of this vault is licensed under the
+Creative Commons Attribution 4.0 International license (CC BY 4.0), see
+`LICENSE`. The BusyBox help text quoted in `commands/` remains under GPLv2 as
+described above.
