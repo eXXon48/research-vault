@@ -166,6 +166,29 @@ functions in `libjcibdsdbusclient.so` wrap it.
 
 Results come back as `SignalNetworkClientConnected_cb` / `SignalNetworkClientDisconnected_cb`.
 
+Wire format of `SendCommand` (object path `/com/jci/bds`, interface and destination
+`com.jci.bds`, signature `u(ay)`):
+
+- `u` = the command type (`0x1d`, `0x51`, …).
+- `(ay)` = one byte array, little-endian, 44 bytes for the service commands above:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | command type (same value as the `u` argument) |
+| 4 | 4 | total length (`44`) |
+| 8 | 24 | device address (`BDS_DeviceAddress`); all zero when the device is given by id |
+| 32 | 4 | device id (device manager id of the paired device) |
+| 36 | 4 | service id: the `id` attribute of the service in `BdsConfiguration.xml` (`networkClient` = `3`) |
+| 40 | 4 | service type: `0x400` network client (also `0x100`, `0x1000`, `0x4000` for other services) |
+
+The method reply carries one `u32` status. `100` is success (status 103 = failure, see above).
+
+Device ids come from the device manager library `libjcidevmgr.so` (`DM_GetAll`,
+`DM_GetByActiveServices`, `DEV_GetBtDeviceEntry`), not from `bds`. `bdsdbustest` lists paired
+devices through it and offers four connect forms: device id with zero address, address with
+device id `0xc`, address with device id, zero address with device id `0xc`. The meaning of
+`0xc` is not established.
+
 The stock test client `/jci/bds/bdsdbustest` (interactive) calls these: its network menu lists
 DUN carrier presets and `10. Pan Connection`.
 
