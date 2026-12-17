@@ -32,6 +32,11 @@ The constructor (`_init`, called only from the constructor) reads the layout fro
 `framework.localize.getKeyboardLanguage()` and maps a few legacy codes (`ja_JP` to `ja_JP_ABC`,
 `he_IL` to `he_IL_ABC`, `el_GR` to `el_GR_ABC`, `abc` to `en_US_ABC`). About 80 layouts are built in
 (`en_US`, `de_DE`, `ru_RU`, `uk_UA`, `pl_PL`, `ar_SA`, `zh_CN`, ... plus `_ABC` variants).
+Base layouts: `ar_SA bg_BG cn_HK cs_CS da_DK de_DE el_GR en_UK en_US es_ES es_MX et_EE fi_FI fr_CN
+fr_FR he_IL hr_HR hu_HU id_ID it_IT ja_JP lt_LT lv_LV mn_TW ms_MY nl_NL no_NO pl_PL pt_BR pt_PT
+ro_RO ru_RU sk_SK sr_RS sv_SE th_TH tr_TR uk_UA zh_CN zh_TW` (`en_AU` exists only as `en_AU_ABC`).
+The Japanese and Chinese layouts (`ja_JP_ABC`, `zh_CN`, `zh_TW`, `cn_HK`, `mn_TW`) convert input
+through a native `PredictionEngine` and its conversion dictionaries (`_loadConversionFile`).
 
 `Localization.setKeyboardLanguage(code)` stores the code and calls `_tryInitGui()`. The globe key
 (`_changeLanguageHandler`) sends `Global.SelectGlobeKey` to MMUI (`Common`), which opens the system
