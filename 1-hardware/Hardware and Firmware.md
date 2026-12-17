@@ -126,6 +126,27 @@ drivers (`qmi_wwan`, `option`, `usb_wwan`, `cdc-wdm`), no modem manager, and no 
 
 Network access is through a phone (Bluetooth DUN, Android Auto, CarPlay) or Wi-Fi.
 
+## USB port power
+
+The internal USB hubs are powered by three output GPIOs. All three read `1` in normal operation:
+
+| GPIO (`/sys/class/gpio/<name>/value`) | Powers |
+|---|---|
+| `DO_USB_PWR_EN` | master USB rail; already `1` about 6.5 s after boot |
+| `DO_HOST1_PWR` | the hub with the SD navigation card reader (`0508:b000`, mounted at `/tmp/mnt/sd_nav`) |
+| `DO_OTG_PWR` | the hub on the OTG port, used by the media and phone USB ports (CarPlay, Android Auto) |
+
+In normal boot the SM service `jciUSBMGR` (`/jci/usbmgr/svcjciusbmgr.so`) raises the two port rails
+after it sees `ACC_Sense=1`. `USB Power Good` is an input that reports the rail state.
+
+Writing `0` and then `1` to a port rail power-cycles that hub. Its devices disconnect, enumerate again
+and are mounted again automatically. A device with its own power supply only reconnects; it is not reset.
+
+An aftermarket wireless CarPlay/Android Auto retrofit hub (stock hub replacement, `0424:2530`) presents
+its wireless module as an iPhone (`05ac:12a8`). The OTG port then switches to device role for CarPlay
+(`f_iap`, `usb0` link up), even when no iPhone is in the car. Such modules keep their last mode
+(CarPlay or Android Auto) themselves, so a unit reboot or a rail power-cycle does not switch it.
+
 USB network drivers that ship as modules in `/lib/modules/3.0.35/kernel/drivers/net/usb/`:
 `usbnet.ko`, `cdc_ether.ko` (CDC-ECM) and `cdc_ncm.ko` (CDC-NCM); `/etc/udev/rules.d/99-usbnet.rules`
 is present. RNDIS host and the `option` serial driver are not built (`CONFIG_USB_NET_RNDIS_HOST`,
