@@ -35,6 +35,7 @@ partition — no rootfs edit required.
 | — | [[apps-inventory]] | All 42 apps + their context-category domains |
 | — | [[Drive Record app (vdt)]] | `vdt` Vehicle Data Transfer: CAN drive-log recorder (not a camera), contexts, messages, services, `/data/vdt` storage, EOL gating, payload-less `Global.AtSpeed` |
 | — | [[EcoStatus i-ELOOP display]] | `ecoenergy` i-ELOOP screen: vehicle-model graphics, `iELoopCntrlStatus` fields, charge and discharge states |
+| — | [[Now playing and call history in the web layer]] | Active audio source, track and station messages per source, the call-history DBAPI sequence, the events that open the source and Recent Calls |
 | — | [[FM radio seek and Tune context]] | Which `fmradio` seek and tune events MMUI acts on in `NowPlaying` vs `Tune` |
 | — | [[Stock GUI in desktop Opera]] | Running the stock web root in desktop Opera 12.10 with stub sockets: frames to reach Home, screen data, differences from the unit |
 
