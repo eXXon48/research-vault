@@ -147,6 +147,9 @@ Entertainment, Favorites or Map. Those buttons are MMUI intents (`Global.IntentH
 receives (`framework._contextChange`). A GUI script cannot cancel such a press. The
 status-bar Home icon is the one GUI-side Home: `Common._statusBarClicked` sends
 `common Global.IntentHome`, and a long press sends `Global.IntentHomeLongPress`.
+Exception (`Common._statusBarLongPress`): a long press on the status-bar clock followed within
+9 s by a long press on the Home icon sends `syssettings SelectDiagnostics` (the Diagnostics app)
+instead, and the Home tap right after that sequence is not sent.
 
 ---
 
