@@ -131,3 +131,9 @@ app logs the import state in `UIA_Contacts_PbStatusCb`: `Importtype` 16 is the c
 which the call history is cleared too. The phone's sharing settings are not the cause when
 contacts and call history access are already allowed. Deleting the phone from the unit and
 pairing it again clears the error; the import then completes and the history fills.
+
+A normal import after the phone connects runs in two parts. The four call histories (types 4, 8,
+2, 1) come first, within about 3 s, up to 25 entries each. The contacts (type 16) follow about
+85 s later. Until then the contacts list is empty. `Importstatus` 19 together with a
+`pb_pbsil_delete_cb` warning appears after each part, in successful imports too: it is not a
+sign of failure. Only `ImportError` 11 marks a failed import.
