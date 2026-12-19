@@ -89,14 +89,47 @@ means "no data"):
   gets the file list and recorder state (see [[Drive Record app (vdt)]]).
 - No raw speed, RPM, yaw or wheel-speed stream reaches the Opera layer in stock firmware.
 
+### Live signals on a bench unit
+
+`dbus-monitor --address unix:path=/tmp/dbus_service_socket "type=signal"` (the service bus; the
+HMI bus is `/tmp/dbus_hmi_socket`, both listed in `/tmp/dbus.env`). BusyBox `timeout` takes
+`-t <seconds>`. Ten seconds on a bench unit with no vehicle CAN traffic:
+
+| Interface | Member | Rate | Payload (bench) |
+|---|---|---|---|
+| `com.jci.vbs.bcm` | `CarSpeedResp` | ~10 Hz | `uint32 10000` |
+| `com.jci.vbs.bcm` | `WheelSpeedNotification` | ~10 Hz | struct: `uint16 38670, 0, 10000, 10000, 10000, 10000`, `uint64 0` |
+| `com.jci.vbs.vdt` | `Lateral_Acceleration` | ~10 Hz | `uint16` around 3993 to 4003 |
+| `com.jci.vbs.vdt` | `VehLong_A_Actl` | ~8 Hz | `uint16` around 4003 |
+| `com.jci.vbs.eem` | `CylinderDeactivation` | ~10 Hz | struct of 3 bytes: `0, 1, 0` |
+| `com.jci.vbs.vdt`, `com.jci.vbs.vwm` | `GlobalRealTime` | 1 Hz | `uint32`, grows by about 10 per second |
+| `com.jci.vbs.bcm` | `PASCDNotification` | 1 Hz | NMEA-style `$PASCD,…` sentence (dead-reckoning speed samples) |
+
+- 10000 for the speeds and about 4000 for the accelerations match "zero" (the CVD defaults above
+  use 4000 for the accelerometers). The exact scale is not confirmed: it needs a moving vehicle.
+- `GlobalRealTime` counts in steps of about 100 ms and is not a calendar date
+  (`2540246795` at RTC `1797702657`). The date comes from the RTC and GPS sync, see
+  [[System Clock]].
+- `WheelSpeedNotification` is `VBS_BCM_WheelSpeed_st` `(qqqqqqt)`: `id, len, FrontLeft,
+  FrontRight, RearLeft, RearRight, TimeStamp` (introspection XML inside `libjcimod_bcm.so`).
+  `com.jci.vbs.bcm` also has getters for the last value: `GetCarSpeed(u speedUnit)`,
+  `GetWheelSpeed`, `GetGearPos`, `GetIgnitionStatus`.
+- The update rate is set upstream of the SoC. The VIP MCU sends a PID message, and the bus module
+  forwards each one as it arrives. `vdt` also runs a fixed 100 ms timer
+  (`VBS_VDT_Initialize_100MS_Timer`). `vbs.conf` holds queue sizes and statistics settings, and
+  no rate. The SoC never sees raw CAN, so about 10 Hz is the ceiling for speed and acceleration.
+  Calling a getter more often only returns the same cached value.
+- Engine speed, coolant and ambient temperature (`vwm`) were not sent on the bench. They are
+  expected on change, with the engine running.
+
 ## Verified on
 
 Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis: symbol names and configuration
-files; no live capture).
+files). Live signal list: a bench unit on the same firmware, no vehicle CAN traffic.
 
 ## Open questions
 
-- Value scaling per signal. The client libraries ship no introspection XML, but the modules in
+- Value scaling per signal (offsets 10000 and 4000 seen as zero on a bench unit). The client libraries ship no introspection XML, but the modules in
   `/jci/vbs/modules/` do (see [[Head-Up Display (HUD)]] for `com.jci.vbs.navi`).
 - Update rate per signal.
 - Whether `WheelSpeedNotification` carries per-wheel speeds.

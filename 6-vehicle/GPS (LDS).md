@@ -95,6 +95,18 @@ dbus-send --address=unix:path=/tmp/dbus_service_socket --print-reply \
 - Observed indoors on a bench unit: accuracy 2, timestamp 0, hDOP about 24 (weak fix). The
   timestamp stays 0 while the system clock is not set.
 
+### Fix rate
+
+- Stock output is 1 fix per second. `lds.xml` sets no rate; LDS reads what the receiver sends.
+- A Teseo receiver takes its fix rate from its configuration data block, written with
+  `$PSTMSETPAR` (RAM, lost at power-off unless saved with `$PSTMSAVEPAR`). The parameter ID for
+  the rate on this firmware is not confirmed, and LDS may re-send its own setup on start.
+- The kernel ships the USB serial drivers `cdc-acm`, `pl2303`, `ftdi_sio` and `usbserial`, so an
+  external USB GPS receiver (10 Hz or more) appears as `/dev/ttyACM*` or `/dev/ttyUSB*` and can
+  be read directly, outside LDS.
+- Vehicle speed and acceleration arrive on D-Bus at about 10 Hz (see [[Vehicle Data (VBS)]]) and
+  can fill the gaps between 1 Hz fixes.
+
 ## Verified on
 
 Stock rootfs of firmware `cmu150_EU_74.00.324A`. The D-Bus query was run on a live unit with that
