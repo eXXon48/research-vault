@@ -45,6 +45,12 @@ partition — no rootfs edit required.
 - **Engine:** Opera/Presto. ES5-era JS, no modern APIs. Surfaces composited by Wayland/IVI-shell.
 - **Canvas 2D quirk:** Presto 2.12 (Opera 12.10) `CanvasRenderingContext2D.arcTo()` renders wrong (rounded rects come out as petal/blob shapes). `arc()` + `lineTo()` render correctly; build rounded corners from `arc()`.
 - **Canvas 2D on the unit:** an 800x480 `<canvas>` with `fillRect`, `arc`, `lineTo`/`stroke`, `createLinearGradient`, `globalAlpha` and `fillText` renders correctly in the HMI page; `setTimeout` animation at ~33 ms runs (no `requestAnimationFrame`).
+- **Canvas 2D cost on the unit** (frame interval of a `setTimeout(16)` loop redrawing an 800x452 canvas):
+  - a bare clear plus one small fill runs at 17 ms per frame, at 800x452, 800x200 and 400x226 alike;
+  - nine rounded-path fills with `globalAlpha` also run at 17 ms;
+  - one of those fills with `shadowBlur = 16` raises the frame to 48 ms, though the JS calls take only ~4 ms: the shadow is rasterized at paint time. Blur once on an offscreen canvas and copy it with `drawImage`, which costs under 1 ms per frame;
+  - `stroke()` of a rounded path is many times slower than `fill()` of the same path: one 1 px stroked border per card cost ~27 ms per frame for nine cards. Draw a border as two fills (outer shape, then the inner shape 1 px smaller).
+  - `drawImage` of an SVG `data:` URL does not work: the image never loads (width 0), and reading the canvas afterwards throws a security error. Stroke the icon paths on an offscreen canvas instead.
 - **Inline SVG:** SVG markup set via `innerHTML` (`<svg viewBox>` + `<path>` with `fill`/`stroke`) renders in the HMI page; usable for icons where the HMI font lacks a glyph (e.g. U+2605).
 - **Images from writable storage:** `<img src="/data_persist/...">` (absolute filesystem path) loads in the HMI page (page origin is `file://`).
 - **SafeReboot:** the dbus `com.jci.blm.system` SafeReboot call answers `int32 100` when SM is up; the unit is reachable over SSH again ~110 s later.
