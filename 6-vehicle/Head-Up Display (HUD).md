@@ -61,6 +61,20 @@ Interface `com.jci.vbs.navi.tmc` on the same object carries the street name:
 
 The module converts the name to UCS-2 before sending it to the VIP.
 
+## Observing the frames
+
+- The HUD methods are method calls addressed to `com.jci.vbs.navi`, so other clients see them only
+  by eavesdropping. The stock service bus allows it: `/etc/dbus-1/service.d/jci_service.conf` puts
+  `<allow eavesdrop="true"/>`, `<allow send_destination="*" eavesdrop="true"/>` and
+  `<allow own="*"/>` in the default policy (`/etc/dbus-1/hmi.d/jci_hmi.conf` does the same on the
+  HMI bus). libdbus is 1.6 (`libdbus-1.so.3.7.2`), so a match rule must carry `eavesdrop='true'`.
+- The stock navigation also broadcasts every guidance change as the signal
+  `com.NNG.Api.Server.Guidance.GuidanceChangedForHUD` (below), whether or not a HUD is installed.
+  Any client can subscribe to it with a plain match rule.
+- Neither source carries an arrival time or remaining distance. The `com.NNG.Api.Server.Guidance`
+  interface has one more signal, `TSRInformation` (`CountryCode`, `FunctionalRoadClass`,
+  `CarIsInCity`).
+
 ## How the stock navigation fills it
 
 The navigation engine emits `GuidanceChangedForHUD` (documented in
