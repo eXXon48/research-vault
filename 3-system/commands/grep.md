@@ -33,5 +33,8 @@ Search for PATTERN in FILEs (or stdin)
 	-f FILE	Read pattern from file
 ```
 
+No `-x` (whole-line match): `grep -x foo` fails with `invalid option -- 'x'`. Anchor the
+pattern instead: `grep '^foo$'`.
+
 ---
 [[BusyBox|← All BusyBox commands]]
