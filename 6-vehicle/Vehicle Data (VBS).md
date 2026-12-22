@@ -71,6 +71,15 @@ means "no data"):
 | `Battery_StateOfCharge` | 254 |
 | `*_Qf` quality flags (brake pressure, longitudinal and lateral acceleration) | 1 |
 
+- Observed while driving (petrol car, no hybrid): `EngineLoad` takes only 0 and 1 (1 near full
+  throttle, pedal above about 70 %), so it is a flag, not a load percentage. `FuelPulse` is a
+  wrapping 0-255 counter of injected fuel; its rate of change follows fuel flow, the volume per
+  count is not documented. It is steady at idle (1.07-1.18 counts/s on three drives) and runs
+  about 300-350 counts/km in town at 31-39 km/h average, which puts one count near 0.2-0.25 ml
+  if typical consumption figures are assumed. Neither the CVD fields nor the D-Bus signals carry
+  the instrument cluster's fuel economy, and `FuelGaugePosition` swings too much with sloshing to
+  calibrate against. `EnergyFlow_*` and `HvEngPcm_Tq_Actl` belong to the hybrid
+  energy-flow screen.
 - Also present: i-DM driving-assessment counters (`DR_OpeAsses_*`, `*AssessPoint`), body
   customisation states (`CstmzStat_*`), HVAC, lamp and wiper states, hybrid energy flow, battery
   analysis records.
