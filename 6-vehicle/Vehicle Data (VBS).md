@@ -131,6 +131,84 @@ HMI bus is `/tmp/dbus_hmi_socket`, both listed in `/tmp/dbus.env`). BusyBox `tim
 - Engine speed, coolant and ambient temperature (`vwm`) were not sent on the bench. They are
   expected on change, with the engine running.
 
+### Raw CAN at the OBD-II port (observed on an MX-5 ND)
+
+The head unit does not receive the steering angle on this car, but the OBD-II port carries it.
+Observed with an ELM327 v1.5 clone over the Bluetooth serial link of the unit (see
+[[Wi-Fi and Bluetooth]]), engine idling or off with the ignition on, protocol ISO 15765-4 CAN 11/500:
+
+- The port passes ordinary broadcast traffic: 32 different 11-bit IDs in 81 frames, among them
+  `0x075`, `0x076`, `0x086`, `0x130`, `0x165`, `0x202`, `0x215`, `0x240`.
+- Steering angle: ID `0x086`, bytes 0-1 big-endian, `(raw - 16000) * 0.1` degrees at the wheel.
+  Ten frames taken while the wheel was turned from side to side read from -407.3 to 405.5. The
+  sign is positive to the left: a wheel held about 90 degrees left read 95.2.
+- The zero of that angle is not always the straight-ahead position. In one session (ignition on,
+  engine off) the frame read exactly 16000 with the wheel about 90 degrees left, and 15057 (-94.3
+  degrees) after the wheel was turned lock to lock and centred. The offset stayed after the turn.
+  This fits a sensor that counts from its position at power-up. Starting the engine did not
+  change the offset (still 15057 a minute later, car stationary). Not established: whether driving
+  restores the absolute angle, and whether another byte of the frame marks it as valid.
+- On this adapter a filter change takes effect only after the next request. `ATCF`, `ATCM` or
+  `ATCRA` followed directly by `ATMA` keeps the previous filter, which after a reset passes no
+  broadcast frames. Working order for one ID: `ATCM7FF`, `ATCF086` (or `ATCRA086`), `ATCAF1`, any
+  request such as `010C1` (its answer may be filtered out), `ATCAF0`, `ATMA`. For the whole bus use
+  `ATCF000` and `ATCM000`. Monitoring works with the engine off.
+- With a filter for `0x086`, `ATMA` streams about 80 frames per second without stopping. The
+  counter in the frame advanced by one step on every frame in two runs (190 and 205 frames), so no
+  frame was lost.
+- Without a filter the adapter stops with `BUFFER FULL` after about 14 frames. Sending `ATMA`
+  again every 100 ms gave about 100 frames per second over all IDs. `ATMR86` and `ATMT86` did not
+  narrow the traffic.
+- Request and response polling: about 16 answers per second for one PID (`010C1`). A request for six
+  PIDs (`010B0C0E0F10113`) is answered about 13.6 times per second, in three frames.
+- Monitoring limit of this adapter, 2-3 s per filter: `0x200` and `0x202` together ran at about
+  135 frames per second without a stop. `0x075` and `0x076` at about 167 per second stopped once with
+  `BUFFER FULL`. Wider filters (`ATCM7E8`, `ATCF200`) stopped about four times per second.
+- Supported mode 01 PIDs: `01`-`07`, `0B`-`11`, `13`, `15`, `1C`, `1F`, `21`, `23`, `2E`, `2F`,
+  `30`, `31`, `33`, `34`, `3C`, `41`-`45`, `47`, `49`, `4A`, `4C`, `51`, `52`, `55`, `56`, `59`,
+  `67`, `68`, `6D`. Fuel rate (`5E`) and oil temperature (`5C`) are not supported.
+- Module at request ID `0x760` (response `0x768`): `223201` is rejected (`7F 22 31`), `223302`
+  returns `1E78` (meaning not established), `222B0D` returns `FFFF` with the brake state not
+  recorded.
+
+#### Frame contents (MX-5 ND)
+
+Bytes are counted from 0, numbers are big-endian. "Checked" means that frames captured on the car (engine idling, car
+standing) decode to the expected value. The other rows come from the public tables listed below.
+
+| ID | Bytes | Signal | Status |
+|---|---|---|---|
+| `0x202` | 0-1 | engine speed, `/ 4` rpm | checked: 758 rpm at idle |
+| `0x202` | 2-3 | vehicle speed, `* 0.01` km/h | checked at 0 only |
+| `0x202` | 4-5 | accelerator pedal; byte 4 `/ 2.5` % (another table: both bytes, `/ 640`) | checked at 0 only |
+| `0x215` | 0-1, 2-3, 4-5, 6-7 | wheel speeds FL, FR, RL, RR, `(raw - 10000) * 0.01` km/h | checked at 0 only |
+| `0x086` | 0-1 | steering angle, `(raw - 16000) * 0.1` degrees, left positive | checked; the zero may be shifted, see above |
+| `0x082` | 2-3 | steering angle, `raw * 0.05 - 1600` degrees, left positive | checked: within 2 degrees of `0x086` in three captures |
+| `0x078` | low 12 bits of 3-4 | brake, `(raw - 156) / 2.56` %, limited to 0-100 | checked at rest: raw 152-153 |
+| `0x165` | 2 | clutch: 23 released, 25 pressed, 22 neutral | 23 and 24 seen; meaning not checked |
+| `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 seen in neutral; the rest not checked |
+| `0x420` | 0 | coolant temperature, `raw - 40` degrees C | not captured yet |
+| `0x075`, `0x076` | 2-3 (low 12 bits), 4-5 | probably lateral acceleration and yaw rate (`0x075`), longitudinal acceleration (`0x076`): the values rest near their middle (2000, 18000) and carry sensor noise | scale not known |
+| `0x240` | 0-1 | probably steering torque | not checked |
+
+Loggers sold for this car also list lambda, manifold pressure, fuel flow, fuel level and an oil pressure switch for its
+CAN bus; their IDs are not public. Coolant temperature, manifold pressure, throttle position, lambda and fuel level
+are also available as the supported mode 01 PIDs `05`, `0B`, `11`, `44` and `2F`.
+
+Other points:
+
+- Whether `0x082` keeps the right zero when `0x086` is shifted is not established.
+- Mode 22 PIDs to try on the engine module (request `0x7E0`), known from other cars with Mazda and Ford engine
+  modules and not tried on this one: `221310` oil temperature, `(A * 256 + B) / 100 - 40` degrees C; `220519`
+  distance since the oil change, `(A * 256 + B) * 4` km.
+- An ELM327 has one filter and one mask. The mask `ATCM57B` with the filter `ATCF002` passes `0x082`, `0x086` and
+  `0x202` together (IDs `0x002`, `0x006`, `0x282`, `0x286`, `0x206` also match and were not seen on the bus). Not
+  tried: the sum may exceed what the adapter can forward.
+
+Sources: `mazda_2017.dbc` of commaai/opendbc (other Mazda models of the same period), `can_db/mazda_mx5_nd.md` of
+timurrrr/RaceChronoDiyBleDevice (2019 MX-5), a shared CAN mapping sheet for Autosport Labs RaceCapture, the AiM
+document "Mazda MX5-ND" 1.01 (channel list only).
+
 ## Verified on
 
 Stock rootfs of firmware `cmu150_EU_74.00.324A` (static analysis: symbol names and configuration
