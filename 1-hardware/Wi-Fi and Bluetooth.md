@@ -478,8 +478,27 @@ The stall begins before the second phone is reported as connected, and it is not
   but Wi-Fi did not stop.
 - When the second phone connected while the adapter was linked and the first phone was absent, no link was
   lost (seen once).
-- This points to radio time that the Bluetooth core does not give to the other links while a third device
-  connects. That cause is not proven.
+
+A later stop, with full logs, had the same signature with fewer conditions: one phone and
+the serial adapter, no other phone, no music, and almost no Wi-Fi traffic (4 KB/s). The adapter went silent
+2.3 s before the link of the phone was reported, `watchdog interrupt` came 4.3 s after the last adapter data at the
+same check (`0x21cee`, the transmit monitor of the firmware: no frame sent for 4 s), and the adapter link was
+lost with `Connection Timeout (0x08)`. The recovery worked and Wi-Fi stayed up. So neither a third Bluetooth link
+nor Wi-Fi load is needed.
+
+All phone connections made while the serial adapter was linked, over eight starts of the unit on one day:
+
+| Connection | Count | Adapter link lost | Wi-Fi firmware stopped |
+|---|---|---|---|
+| The phone called, the unit is the slave of the link | 23 | 4 | 3 |
+| No slave role in the log (mostly links that the unit called) | 27 | 0 | 0 |
+
+- The same conditions pass without a loss most of the time, so chance (timing) plays a part.
+- Before the stalls the log shows no command from the unit to the Bluetooth core. The stall begins inside the chip
+  while a phone connects by itself.
+- With 4 losses the difference between the two rows is a strong hint, not a proof. Three of the four losses came in one
+  start of the unit.
+- The dead state followed one of the three connections, the only one where the restarted firmware stopped again at once.
 
 In the dead state the receiver is deaf. The firmware received 12 frames after its last start and then none
 for more than 5 minutes, across scans of all 2.4 GHz channels. The count of transmitted frames kept rising.
