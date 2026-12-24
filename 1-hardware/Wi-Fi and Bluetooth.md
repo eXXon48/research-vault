@@ -679,6 +679,14 @@ Second hands-free channel below the blueGO layer (static analysis, not tested on
   value of 48, 44.1, 32 and 16 kHz.
 - The play status over AVRCP does not tell a notification from music on every phone. A Samsung phone
   reported "playing" 60 ms after the stream of a notification sound started and "paused" at its end.
+- `hf.c:566` (`HF_CreateServiceLink`) aborts `bds` when `RF_DeregisterServerChannel` fails for the channel:
+  it returns 1 when the channel is not on the server list and 11 while the channel's last RFCOMM link is still
+  closing (static analysis, not seen on a unit). Deregister and register the channel first, and call only when both
+  return 0.
+- The stack checks itself in 2362 places (`BGLOG_Log` with level `0xa0`) and aborts the process when a check fails.
+  Safe when a radio link ends (static analysis): `CMGR_RemoveDataLink`, `CMGR_CreateDataLink` on a
+  link that is being closed (returns `0x13`, handler left clean), `A2VdpAvdtpCallback` without a stream, and
+  `HfCloseChannelEx`.
 - `avdevice.c:371` (`AVDEV_CreateACLLink`) aborts `bds` when a phone was opening its music signalling
   channel at the moment the radio link went, and the unit opens music later. `AvdevCmgrCallback` handles
   the link event first and sets the state byte of the waiting device record (`+0x2dc`) from 3 to 0. The
@@ -805,11 +813,20 @@ How blueGO handles call events (static analysis, not tested on a unit):
 - The GUI receives no device addresses, only names and the service's device ids.
 - Paired devices are stored in `/data/devmgr/device<N>.trfs` (and an identical `.trsf` copy), 18482
   bytes, world-readable. The device id used by `bds`, `jciBCA` and the menu is `N` + 1: a device in
-  `device4.trfs` had id 5. The record has a variable length part before the address: in one record of
-  three, one more 64-byte entry moved every field below by 64 bytes. Offsets without that entry: `0xc04` a little-endian `u32`,
-  `1` and `2` in pairing order, which is not the device id (`bds` answered a connect with id 2 with
-  "Entry is not present", status 120); `0xc2e` the address, 6 bytes, least significant first; `0xc3a` the name length; `0xc3b` the
-  name. The 16 bytes before the address look like the link key, so treat the files as secret.
+  `device4.trfs` had id 5. The files hold link keys, so treat them as secret.
+- Format of a `.trfs` file (`libtrfs.so`, checked against files written by the stock `dmserver` in an
+  emulator). All numbers are little-endian. The file is a small file system:
+  - header: magic `67 45 8b 6b` at `0x0c`, number of nodes (`u16`) at `0x10`, start of the buffer table
+    (`0x732`) at `0x18`, number of buffers at `0x1c`, start of the data (`0x9b2`) at `0x24`;
+  - nodes from `0x32`, 14 bytes each: buffer number of the name (`u16`) at 2, buffer number of the value at 6.
+    Buffers are counted from 1. Names and values up to a few bytes are stored in the node itself;
+  - buffers, 5 bytes each: offset in the data (`u16`), length (`u16`), kind. Data is aligned to 16 bytes.
+  - The value of the node `BT_DEV_ENTRY` (312 bytes) describes the device: `0x02` a `u32` that grows in pairing
+    order (it is not the device id: `bds` answered a connect with id 2 with "Entry is not present", status
+    120), `0x2c` the address, 6 bytes, least significant first, `0x38` the name length, `0x39` the name. The 16
+    bytes before the address look like the link key.
+  - The place of this value differs between devices (`0xc02` or `0xc42` in the files seen), because other values
+    may come before it. Find it through the node, not by a fixed offset.
 - `ME_GetRemoteDeviceName(token)` of `libbluego.so` asks a phone for its name over the radio.
   Token (32-bit): callback at `0x1c`, address at `0x20`. The callback gets an event: type `0x1e` at 0,
   HCI status at 1, the token at 8. The answer is in the token: length at `0x28` (at most 248), text
