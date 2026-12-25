@@ -743,6 +743,11 @@ Second music stream below the blueGO layer (static analysis, not tested on a uni
   `bgmedia_FindChannelById` knows a single channel.
 - `SBC_InitDecoder` and `SBC_DecodeFrames` are exported and take the decoder state as an argument,
   so a second decoder can run beside the stock one.
+- `BGAVAAL_Play(object, data, u16 offset, u16 length)` queues a packet for the job; `bgavaal_SbcStart` is
+  the only caller of `SBC_InitDecoder`. The job passes `max` = `0x2000` minus what the buffer holds, and
+  the decoder returns 0 as soon as `max` minus the length is less than a frame, so the output is written
+  in pieces of about 4 KB.
+- `bds` has no `affinity_mask` in `sm.conf` and runs on core 0 ([[HMI Performance Levers]]).
 - `SBC_DecodeFrames(state, in, u16 length, u16 *used, out, u16 max)` appends to `out`: sampling rate
   (u8: 0 to 3 for 16, 32, 44.1 and 48 kHz), channels (u8), length in bytes (u16), data pointer; samples
   are 16-bit little endian. It returns `0x18` when all input is used and 0 when the buffer is full;
