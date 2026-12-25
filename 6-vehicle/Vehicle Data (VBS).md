@@ -205,8 +205,13 @@ Other points:
   In one of them, with the wheel straight at the start, `0x086` read -2.2 and a turn of about 90 degrees to each side
   gave -105 to 105, so the zero was right in that session.
 - Mode 22 on the engine module (request `0x7E0`), engine cold and off: `221310` answers `62 13 10 12 70`; with
-  `(A * 256 + B) / 100 - 40` this is 7.2 degrees C, plausible for the oil. `220519` (distance since the oil change on other
+  `(A * 256 + B) / 100 - 40` this is 7.2 degrees C. The public
+  signal set `OBDb/Mazda-MX-5` lists the same request and formula as the engine oil temperature, from model year 2016.
+  Not compared with a warm engine yet; whether the engine module measures or models the value is not known. `220519` (distance since the oil change on other
   cars) is rejected (`7F 22 31`).
+- Tire sensors, from public lists only, not tried: mode 22 on the module at request `0x720` (response `0x728`),
+  `222A05` to `222A08` pressure (one byte, `* 0.01373` bar) and `222A0A` to `222A0D` temperature (one byte, `- 50`
+  degrees C). The wheel of each sensor is not documented, and some ELM327 clones are said not to reach this module.
 - An adapter that lost its link while monitoring goes on monitoring. The first command after a new connection only
   stops it (`STOPPED`, `?`), so send the reset twice.
 - An ELM327 has one filter and one mask. The mask `ATCM57B` with the filter `ATCF002` passes `0x082`, `0x086` and
