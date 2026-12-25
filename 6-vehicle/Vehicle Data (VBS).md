@@ -186,6 +186,7 @@ standing) decode to the expected value. The other rows come from the public tabl
 | `0x082` | 2-3 | steering angle, `raw * 0.05 - 1600` degrees, left positive | checked: follows `0x086`, with the same zero |
 | `0x078` | low 12 bits of 3-4 | brake, `(raw - 156) / 2.56` %, limited to 0-100 | checked: raw 150-153 at rest, up to 462 pressed hard with the engine off |
 | `0x165` | 2-3 | not the clutch, as public tables say: the value follows the engine (about 0x1800 at a warm idle) and does not react to the pedal | checked with the engine off and running |
+| `0x050` | 3 | clutch pedal switch: 1 released, 2 pressed; about 10 frames per second | seen in one capture with the engine running (5 frames released, 3 pressed, then a change from 1 to 2 as the pedal went down); a public table for the 2020 and 2021 model years gives the same |
 | `0x165` | 0-1 | `0x4680` or `0x9700`; probably the brake pedal switch (`0x9700` = pressed) | seen in four captures, not tested on its own |
 | `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 in every gear with the car standing, engine off and running |
 | `0x165` | 4 | `0x10` lever in neutral, `0x08` in a gear | checked for all gears, engine off and running |
@@ -208,16 +209,13 @@ Other points:
   cars) is rejected (`7F 22 31`).
 - An adapter that lost its link while monitoring goes on monitoring. The first command after a new connection only
   stops it (`STOPPED`, `?`), so send the reset twice.
-- The clutch pedal was not found. Two captures of the whole bus with the pedal up and down in turn (engine running, car
-  standing) gave no bit that follows the pedal in frames seen often enough. Frames sent about once a second were
-  caught only a few times and are not excluded.
 - An ELM327 has one filter and one mask. The mask `ATCM57B` with the filter `ATCF002` passes `0x082`, `0x086` and
   `0x202` together (IDs `0x002`, `0x006`, `0x282`, `0x286`, `0x206` also match and were not seen on the bus). Not
   tried: the sum may exceed what the adapter can forward.
 
 Sources: `mazda_2017.dbc` of commaai/opendbc (other Mazda models of the same period), `can_db/mazda_mx5_nd.md` of
 timurrrr/RaceChronoDiyBleDevice (2019 MX-5), a shared CAN mapping sheet for Autosport Labs RaceCapture, the AiM
-document "Mazda MX5-ND" 1.01 (channel list only).
+document "Mazda MX5-ND" 1.01 (channel list only), `gitgc/mx5-miata-nd2-obd-can` (clutch, ND2).
 
 ## Verified on
 
