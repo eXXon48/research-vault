@@ -188,7 +188,7 @@ standing) decode to the expected value. The other rows come from the public tabl
 | `0x165` | 2-3 | not the clutch, as public tables say: the value follows the engine (about 0x1800 at a warm idle) and does not react to the pedal | checked with the engine off and running |
 | `0x050` | 3 | clutch pedal switch: 1 released, 2 pressed; about 10 frames per second | seen in one capture with the engine running (5 frames released, 3 pressed, then a change from 1 to 2 as the pedal went down); a public table for the 2020 and 2021 model years gives the same |
 | `0x165` | 0-1 | `0x4680` or `0x9700`; probably the brake pedal switch (`0x9700` = pressed) | seen in four captures, not tested on its own |
-| `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 in every gear with the car standing, engine off and running |
+| `0x165` | 6-7 | gear ratio times 1000. The published ratios of the 6-speed manual gearbox are 5.087, 2.991, 2.035, 1.594, 1.286 and 1.000. Byte 6 alone is 19, 11, 7, 6, 5 and 3, which matches a public table (19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th) | `0x13DF` = 5087 in neutral, reverse and all six gears with the car standing, engine off and running; not captured while driving |
 | `0x165` | 4 | `0x10` lever in neutral, `0x08` in a gear | checked for all gears, engine off and running |
 | `0x165` | 3-4 | reverse: byte 3 `0xC3` instead of `0xC0`, byte 4 plus `0xC0` | checked, engine off |
 | `0x420` | 0 | coolant temperature, `raw - 40` degrees C | checked: 14, the same as mode 01 PID `05` |
