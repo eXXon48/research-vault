@@ -185,9 +185,10 @@ standing) decode to the expected value. The other rows come from the public tabl
 | `0x086` | 0-1 | steering angle, `(raw - 16000) * 0.1` degrees, left positive | checked; the zero may be shifted, see above |
 | `0x082` | 2-3 | steering angle, `raw * 0.05 - 1600` degrees, left positive | checked: follows `0x086`, with the same zero |
 | `0x078` | low 12 bits of 3-4 | brake, `(raw - 156) / 2.56` %, limited to 0-100 | checked: raw 150-153 at rest, up to 462 pressed hard with the engine off |
-| `0x165` | 2 | clutch: 23 released, 25 pressed, 22 neutral | not usable with the engine off: 43 with the pedal released and pressed |
-| `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 in every gear with the car standing and the engine off |
-| `0x165` | 4 | `0x10` lever in neutral, `0x08` in a gear | checked for all gears, engine off |
+| `0x165` | 2-3 | not the clutch, as public tables say: the value follows the engine (about 0x1800 at a warm idle) and does not react to the pedal | checked with the engine off and running |
+| `0x165` | 0-1 | `0x4680` or `0x9700`; probably the brake pedal switch (`0x9700` = pressed) | seen in four captures, not tested on its own |
+| `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 in every gear with the car standing, engine off and running |
+| `0x165` | 4 | `0x10` lever in neutral, `0x08` in a gear | checked for all gears, engine off and running |
 | `0x165` | 3-4 | reverse: byte 3 `0xC3` instead of `0xC0`, byte 4 plus `0xC0` | checked, engine off |
 | `0x420` | 0 | coolant temperature, `raw - 40` degrees C | checked: 14, the same as mode 01 PID `05` |
 | `0x075`, `0x076` | 2-3 (low 12 bits), 4-5 | probably lateral acceleration and yaw rate (`0x075`), longitudinal acceleration (`0x076`): the values rest near their middle (2000, 18000) and carry sensor noise | scale not known |
@@ -207,6 +208,9 @@ Other points:
   cars) is rejected (`7F 22 31`).
 - An adapter that lost its link while monitoring goes on monitoring. The first command after a new connection only
   stops it (`STOPPED`, `?`), so send the reset twice.
+- The clutch pedal was not found. Two captures of the whole bus with the pedal up and down in turn (engine running, car
+  standing) gave no bit that follows the pedal in frames seen often enough. Frames sent about once a second were
+  caught only a few times and are not excluded.
 - An ELM327 has one filter and one mask. The mask `ATCM57B` with the filter `ATCF002` passes `0x082`, `0x086` and
   `0x202` together (IDs `0x002`, `0x006`, `0x282`, `0x286`, `0x206` also match and were not seen on the bus). Not
   tried: the sum may exceed what the adapter can forward.
