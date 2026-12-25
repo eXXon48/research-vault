@@ -186,7 +186,7 @@ standing) decode to the expected value. The other rows come from the public tabl
 | `0x082` | 2-3 | steering angle, `raw * 0.05 - 1600` degrees, left positive | checked: follows `0x086`, with the same zero |
 | `0x078` | low 12 bits of 3-4 | brake, `(raw - 156) / 2.56` %, limited to 0-100 | checked: raw 150-153 at rest, up to 462 pressed hard with the engine off |
 | `0x165` | 2-3 | not the clutch, as public tables say: the value follows the engine (about 0x1800 at a warm idle) and does not react to the pedal | checked with the engine off and running |
-| `0x050` | 3 | clutch pedal switch: 1 released, 2 pressed; about 10 frames per second | seen in one capture with the engine running (5 frames released, 3 pressed, then a change from 1 to 2 as the pedal went down); a public table for the 2020 and 2021 model years gives the same |
+| `0x050` | 3 | clutch pedal switch: 1 released, 2 pressed; about 10 frames per second | checked: more than 30 presses in one minute, the shortest about 0.2 s |
 | `0x165` | 0-1 | `0x4680` or `0x9700`; probably the brake pedal switch (`0x9700` = pressed) | seen in four captures, not tested on its own |
 | `0x165` | 6-7 | gear ratio times 1000. The published ratios of the 6-speed manual gearbox are 5.087, 2.991, 2.035, 1.594, 1.286 and 1.000. Byte 6 alone is 19, 11, 7, 6, 5 and 3, which matches a public table (19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th) | `0x13DF` = 5087 in neutral, reverse and all six gears with the car standing, engine off and running; not captured while driving |
 | `0x165` | 4 | `0x10` lever in neutral, `0x08` in a gear | checked for all gears, engine off and running |
@@ -213,7 +213,8 @@ Other points:
   `0x202` together (IDs `0x002`, `0x006`, `0x282`, `0x286`, `0x206` also match and were not seen on the bus). Not
   tried: the sum may exceed what the adapter can forward.
 - The mask `ATCM729` with the filter `ATCF000` passes `0x050`, `0x082` and `0x086` together, about 160 frames per
-  second. `0x082` and `0x086` alone (about 150 per second) ran for 14 s without a stop. Not tried with `0x050`.
+  second. Two recordings of 45 and 60 s, with music over Bluetooth at the same time, lost no `0x086` frame (its counter had no
+  gap). Frames arrived in bursts, up to 0.25 s apart.
 
 Sources: `mazda_2017.dbc` of commaai/opendbc (other Mazda models of the same period), `can_db/mazda_mx5_nd.md` of
 timurrrr/RaceChronoDiyBleDevice (2019 MX-5), a shared CAN mapping sheet for Autosport Labs RaceCapture, the AiM
