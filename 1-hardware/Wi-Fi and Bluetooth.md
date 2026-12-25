@@ -743,6 +743,13 @@ Second music stream below the blueGO layer (static analysis, not tested on a uni
   `bgmedia_FindChannelById` knows a single channel.
 - `SBC_InitDecoder` and `SBC_DecodeFrames` are exported and take the decoder state as an argument,
   so a second decoder can run beside the stock one.
+- `SBC_DecodeFrames(state, in, u16 length, u16 *used, out, u16 max)` appends to `out`: sampling rate
+  (u8: 0 to 3 for 16, 32, 44.1 and 48 kHz), channels (u8), length in bytes (u16), data pointer; samples
+  are 16-bit little endian. It returns `0x18` when all input is used and 0 when the buffer is full;
+  the state is `0xbb4` bytes. `bgavaal_SbcDataJob` calls it through the PLT, then opens the output
+  again when the sampling rate or the number of channels has changed. Run with the stock library in an
+  emulator, two decoder states side by side do not disturb each other. The decoder uses software
+  floating point.
 - These functions belong to `libbluego.so`; the sound output side is in [[Audio Source Registration]]:
   PCM written straight into `dmix_48000` is not heard without audio-manager focus.
 
