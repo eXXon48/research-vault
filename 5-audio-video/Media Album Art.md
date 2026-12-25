@@ -78,8 +78,8 @@ L2CAP, as cover art needs; covers of two phones were fetched this way. Calls ret
 
 ### Covers that phones send
 
-- **Galaxy S23+**: with *Bluetooth AVRCP version 1.6* set in the developer options and the unit paired again,
-  the cover channel opens. The first read of its service record still says version 1.4 without cover art,
+- **Galaxy S23+**: the cover channel opened after the unit was paired again. The developer options showed
+  *Bluetooth AVRCP version 1.6*, which had not been changed by hand. The first read of its service record still says version 1.4 without cover art,
   so a client must look up the channel and not trust that record. Pictures are baseline JPEG, 200 x 200.
 - **iPhone, video in the browser**: the record says version 1.6 with cover art. The phone lists JPEG
   200 x 200 and 280 x 280, but most requests return the first 37174 bytes of a TIFF file (`4d 4d 00 2a`).
