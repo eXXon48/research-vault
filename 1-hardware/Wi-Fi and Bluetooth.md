@@ -913,6 +913,20 @@ and `svcjcipa.so` of firmware 74.00.324A. Nothing here was run on a unit.
   are the drive-log transfer (`jciVdtcon`, see [[Drive Record app (vdt)]]) and phone applications
   that connect to the unit.
 
+#### Lost serial port blocks pairing (observed on a unit)
+
+When a phone leaves while `bds` connects a serial port of it (the wireless accessory channel of an iPhone),
+the port can get lost:
+
+- The link handler of the module (`bgspp_StackHandler`) sets the port to idle on link event 6 and reports
+  nothing. For an idle port, `BGSPP_ServiceDisconnect` returns 1, also without an event.
+- `bds` logs `The "Connect" (1) command timed out for the "SerialPort" (16384) service` after 20 seconds and
+  still counts the service as connecting.
+- **Add New Device** first disconnects every service. The device manager then stays in `Disconnecting` for 60
+  seconds, ends with `NoPairDisconnectFail`, and the unit never becomes discoverable. A retry ends the same way.
+- A restart of the unit clears the state. It depends on the moment of the link loss: in another attempt
+  the same steps took one second.
+
 #### SDP client
 
 - The stack has a full SDP client and server (`SDP_Query`, `SDP_ParseAttributes`,
