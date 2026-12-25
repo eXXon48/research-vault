@@ -180,14 +180,16 @@ standing) decode to the expected value. The other rows come from the public tabl
 |---|---|---|---|
 | `0x202` | 0-1 | engine speed, `/ 4` rpm | checked: 758 rpm at idle |
 | `0x202` | 2-3 | vehicle speed, `* 0.01` km/h | checked at 0 only |
-| `0x202` | 4-5 | accelerator pedal; byte 4 `/ 2.5` % (another table: both bytes, `/ 640`) | checked at 0 only |
+| `0x202` | 4-5 | accelerator pedal; byte 4 `/ 2.5` % (another table: both bytes, `/ 640`) | checked: 0 to 100 %, engine off |
 | `0x215` | 0-1, 2-3, 4-5, 6-7 | wheel speeds FL, FR, RL, RR, `(raw - 10000) * 0.01` km/h | checked at 0 only |
 | `0x086` | 0-1 | steering angle, `(raw - 16000) * 0.1` degrees, left positive | checked; the zero may be shifted, see above |
-| `0x082` | 2-3 | steering angle, `raw * 0.05 - 1600` degrees, left positive | checked: within 2 degrees of `0x086` in three captures |
-| `0x078` | low 12 bits of 3-4 | brake, `(raw - 156) / 2.56` %, limited to 0-100 | checked at rest: raw 152-153 |
-| `0x165` | 2 | clutch: 23 released, 25 pressed, 22 neutral | 23 and 24 seen; meaning not checked |
-| `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 seen in neutral; the rest not checked |
-| `0x420` | 0 | coolant temperature, `raw - 40` degrees C | not captured yet |
+| `0x082` | 2-3 | steering angle, `raw * 0.05 - 1600` degrees, left positive | checked: follows `0x086`, with the same zero |
+| `0x078` | low 12 bits of 3-4 | brake, `(raw - 156) / 2.56` %, limited to 0-100 | checked: raw 150-153 at rest, up to 462 pressed hard with the engine off |
+| `0x165` | 2 | clutch: 23 released, 25 pressed, 22 neutral | not usable with the engine off: 43 with the pedal released and pressed |
+| `0x165` | 6 | gear: 19 neutral or 1st, 11 2nd, 7 3rd, 6 4th, 5 5th | 19 in every gear with the car standing and the engine off |
+| `0x165` | 4 | `0x10` lever in neutral, `0x08` in a gear | checked for all gears, engine off |
+| `0x165` | 3-4 | reverse: byte 3 `0xC3` instead of `0xC0`, byte 4 plus `0xC0` | checked, engine off |
+| `0x420` | 0 | coolant temperature, `raw - 40` degrees C | checked: 14, the same as mode 01 PID `05` |
 | `0x075`, `0x076` | 2-3 (low 12 bits), 4-5 | probably lateral acceleration and yaw rate (`0x075`), longitudinal acceleration (`0x076`): the values rest near their middle (2000, 18000) and carry sensor noise | scale not known |
 | `0x240` | 0-1 | probably steering torque | not checked |
 
@@ -197,10 +199,14 @@ are also available as the supported mode 01 PIDs `05`, `0B`, `11`, `44` and `2F`
 
 Other points:
 
-- Whether `0x082` keeps the right zero when `0x086` is shifted is not established.
-- Mode 22 PIDs to try on the engine module (request `0x7E0`), known from other cars with Mazda and Ford engine
-  modules and not tried on this one: `221310` oil temperature, `(A * 256 + B) / 100 - 40` degrees C; `220519`
-  distance since the oil change, `(A * 256 + B) * 4` km.
+- `0x082` does not help to find a shifted zero of `0x086`: both read 0 at the same wheel position in two captures.
+  In one of them, with the wheel straight at the start, `0x086` read -2.2 and a turn of about 90 degrees to each side
+  gave -105 to 105, so the zero was right in that session.
+- Mode 22 on the engine module (request `0x7E0`), engine cold and off: `221310` answers `62 13 10 12 70`; with
+  `(A * 256 + B) / 100 - 40` this is 7.2 degrees C, plausible for the oil. `220519` (distance since the oil change on other
+  cars) is rejected (`7F 22 31`).
+- An adapter that lost its link while monitoring goes on monitoring. The first command after a new connection only
+  stops it (`STOPPED`, `?`), so send the reset twice.
 - An ELM327 has one filter and one mask. The mask `ATCM57B` with the filter `ATCF002` passes `0x082`, `0x086` and
   `0x202` together (IDs `0x002`, `0x006`, `0x282`, `0x286`, `0x206` also match and were not seen on the bus). Not
   tried: the sum may exceed what the adapter can forward.
