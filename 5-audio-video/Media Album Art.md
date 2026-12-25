@@ -54,6 +54,29 @@ with a phone):
 - The player screen takes the picture as a path: `artworkImagePath` in `setNowPlayingConfig()` of
   `NowPlaying4Ctrl`.
 
+### OBEX client of the stock Bluetooth stack (static analysis)
+
+`libbluego.so` has a generic OBEX client (`GOEP_*`), which the phone book import uses. It also runs over
+L2CAP, as cover art needs. Not tried with a phone yet. Calls return 0 for success and 2 for pending.
+
+- `GOEP_RegisterClientEx(client, info)`: client block of `0x84` bytes. `info`: type (u8, `0x00`), event
+  callback (`0x04`), object store table (`0x0c`: read, write, length, flexible read), security (`0x14`).
+  The write function returns `0x20` for success and `0x43` for failure.
+- `GOEP_TpConnect(client, link)`: `link` stays in use. Transport (u8, `0x00`: 8 = L2CAP, 4 = RFCOMM),
+  address (`0x04`), service query (`0x14`) and its length (u16, `0x18`), query type (u8, `0x1a`: 6 = class
+  and attributes), attribute that holds the channel number (u16, `0x1c`), protocol to look for (u16,
+  `0x1e`).
+- For cover art, the query asks service `0x110c` for attribute `0x000d` and the protocol is `0x0100`. In an
+  emulator, the parser of the stack returned both L2CAP numbers of a sample player record: `0x001b`
+  (browsing) and the dynamic one of the cover channel. The client takes the one above `0x1000`.
+- `GOEP_Connect(client, {target, who, target length, ...})`, `GOEP_ClientQueueHeader(client, 0x30, handle, 7)`
+  (image handle, converted to Unicode by the stack), `GOEP_Pull(client, {name, type, object, ...}, 0)`,
+  `GOEP_ClientContinue(client)`, `GOEP_TpDisconnect(client)`.
+- Events: `0x02` continue needed, `0x0e` complete, `0x0f` failed (operation at `0x01`: 1 connect, 5 pull;
+  reason at `0x0a`), `0x10` link up, `0x11` link down, `0x12` to `0x14` link failed.
+- Image handle of the track: `AVRCP_CtGetMediaInfo(channel, request, 0x80)`, attribute 8 in the answer.
+  When the remote control link goes down, the stack returns every queued request with event `0x14`.
+
 ### What shows on a USB stick (FAT32)
 
 | Track | Shown |
