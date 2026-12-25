@@ -212,6 +212,8 @@ Other points:
 - An ELM327 has one filter and one mask. The mask `ATCM57B` with the filter `ATCF002` passes `0x082`, `0x086` and
   `0x202` together (IDs `0x002`, `0x006`, `0x282`, `0x286`, `0x206` also match and were not seen on the bus). Not
   tried: the sum may exceed what the adapter can forward.
+- The mask `ATCM729` with the filter `ATCF000` passes `0x050`, `0x082` and `0x086` together, about 160 frames per
+  second. `0x082` and `0x086` alone (about 150 per second) ran for 14 s without a stop. Not tried with `0x050`.
 
 Sources: `mazda_2017.dbc` of commaai/opendbc (other Mazda models of the same period), `can_db/mazda_mx5_nd.md` of
 timurrrr/RaceChronoDiyBleDevice (2019 MX-5), a shared CAN mapping sheet for Autosport Labs RaceCapture, the AiM
