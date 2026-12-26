@@ -52,6 +52,53 @@ The two handlers receive messages from the NNG engine (`/com/jci/navi2NNG`, `/co
   `/jci/nng/license_EU/Visteon_Mazda_UK_TMC_TrafficMaster.lyc`, is a TMC traffic license, not the map
   license.
 
+### Traffic sources
+
+The engine takes traffic from the tuner, from satellite radio and from the internet. The SKU, the license
+and the hardware decide which ones apply.
+
+| Source | Path into the engine |
+|---|---|
+| RDS-TMC (radio) | D-Bus `com.jci.tds` and `com.jci.vbs.navi.tmc` (`NNGTMCApi-DBUS.xml`) |
+| VICS (Japan) | D-Bus `com.jci.traffic` (`NNGVICSApi-DBUS.xml`) |
+| SiriusXM Apogee (North America) | D-Bus `com.jci.nng_sxms` (`sxms_nng_dbus_introspection.xml`) |
+| Online traffic | HTTP to the NNG (Naviextras) servers, UX plugin `ux/online_tmc.zip` |
+
+#### Online traffic
+
+Settings are in `project_config/jci_mazda.ini` inside `/jci/nng/data.zip`:
+
+| Section, key | Value |
+|---|---|
+| `[naviextras] boot_service_address` | `http://zippy.demoa.jci.naviextras.com/services/index/rest` |
+| `[naviextras] boot_service_address_prod` | `http://zippy.naviextras.com/services/index/rest` |
+| `[tmc-http] servers_source` | `bingo` |
+| `[tmc-http] servers[0].url` | `http://htmc.naviextras.com/services/tmclite/data/nng-igo-tmc-jci/0/` |
+| `[tmc-http] profile_name`, `profile_version` | `nng-igo-tmc-jci`, `2` |
+| `[tmc-http] start` | `0` |
+| `[activation_manager] activate_http_traffic` | `0`; the key name does not occur as a string in the engine binary |
+
+- "Bingo" is the engine's name for the NNG web service protocol. The boot address is a service
+  catalogue (`BOOT_CATALOG_FETCHER`). The traffic service is `tmclite` (`BINGO_TMCLITE_V1`, operations
+  settings, list cells and download; internal URL `bingo://online-traffic/stuff`).
+- Data is delivered per map cell. A cell carries TMC events (country code, location table, location,
+  extent, direction) and TPEG data. A UDP transport also exists in the code (`udp.host`, `udp.port`).
+- The engine downloads only with an online traffic license and a network connection. Its log line is
+  `can't download, has_online_tmc_lic=%d, has_net=%d, dl_on_wifi_only=%d, net_using_wifi=%d`.
+- The device registers with the NNG service (`BINGO_REGISTER_V1`), which also delivers licenses.
+  Requests carry device credentials.
+- The menu row "Online Traffic" is visible when the plugin's HTTP source exists and
+  `network.supported` is set. The network state comes from `svcjcinavi.so` over D-Bus
+  (`SetNetworkConnectionStatus`: 0 = available, 1 = not available).
+- The Hong Kong and Macau SKU sets `[tmc-http] enabled=0`. The EU SKU file does not change this section.
+- The firmware does not name the company that supplies the traffic data. The provider name and icon
+  come from the server (`services.tmclite.provider_text`, `provider_icon`).
+
+Server state on 2026-12-26: `zippy.naviextras.com` has a DNS address and answers HTTP. A plain GET of
+`/services/index/rest` returns 404 from the application server, and a plain GET of the `tmclite` data
+path redirects to `robots.txt`. `htmc.naviextras.com` and `zippy.demoa.jci.naviextras.com` have no
+address record.
+
 ### Read speed of the internal slot
 
 The bridge enumerates as a USB 2.0 high-speed mass-storage device (`sda`, model string
@@ -121,3 +168,5 @@ with that firmware, vfat card.
 
 - How the iGO engine validates the map content and `.lyc` files (for example, whether they are
   signed).
+- Which of the two boot service addresses the engine uses, and whether the service still issues online
+  traffic licenses and data to this device type.
