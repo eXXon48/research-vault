@@ -60,6 +60,7 @@ fine on GitHub. Part of [cmu-REvised](https://github.com/eXXon48/cmu-REvised).
 - [[Audio Source Registration]]: Audio Manager D-Bus surface, stream types, mux PCMs
 - [[Display Architecture]]: Wayland/IVI-shell stack, native clients, factory test mode
 - [[Media Album Art]]: album art sources for USB and Bluetooth media, Gracenote
+- [[Tuner Unit and DAB]]: the separate tuner box (Panasonic), its commands, what it reports, DAB station data
 
 ### 6. Vehicle interfaces (`6-vehicle/`)
 - [[Vehicle Data (VBS)]]: VBS modules, D-Bus names, vehicle signals, what reaches the HMI
