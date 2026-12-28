@@ -219,8 +219,8 @@ One boot with SM and GUI tweaks (`mfid` on `stage_3`; the GUI framework holds ba
 - The GUI waits about 3 s for MMUI. MMUI waits for the audio chain: `audio_control` →
   `audio_manager` → tuner/CD/AUX services.
 - Across six boots, the GUI was still initialising for 1.2–2.9 s after `tranlogo` ended.
-  `HomeScreen` followed `DisposeIntroVideo` by 0.4–0.7 s. During that gap the last `TranLogo` frame
-  (a picture of the Home menu without the status bar) stays on screen.
+  `HomeScreen` followed `DisposeIntroVideo` by 0.4–0.7 s. During that gap `TranLogoEnd.ivf`
+  (a picture of the Home menu without the status bar) loops on screen, see **Boot animation**.
 - All boot timing markers (`tranlogo is started`, `ctxtChg`, `DisposeIntroVideo`,
   `[Androidauto]Available Status true`) are Info-level MMUI/GUICORE lines.
 
@@ -291,11 +291,31 @@ log's wall clock, with the offset from `date` + `/proc/uptime` read together):
   (`sm.conf`, `autorun="no"`, cpu1). `TranLogo.ivf` is 1 240 681 bytes.
 - `TranLogo` is the Mazda logo turning into a pre-rendered picture of the Home menu. Its last
   frames are video, not the live GUI.
+- `TranLogoEnd.ivf` is a separate one-second loop of that same Home picture. `svcjcinativeguictrl`
+  starts it (from the disassembly): when `TRANLOGO_SURFACE` registers, `tranlogo_registered_cb`
+  kills the loop logo and arms a 1 s one-shot timer, and `OnTimerHandler` spawns
+  `splashplayer -l -p /var/run/tranlogoend_ready_flag -t TRANLOGOEND_SURFACE -z 600
+  /jci/resources/TranLogoEnd.ivf`. It lies under `tranlogo` (z 700) and shows when `tranlogo` quits
+  at its end, until the GUI takes over. A replacement for `TranLogo.ivf` therefore needs a matching
+  `TranLogoEnd.ivf`, or the stock Home picture appears after it.
 - Three boots (stock, and two with GUI tweaks): `tranlogo` runs 4.4–4.8 s (start 25.46–26.76 →
   `Svc tranlogo stopped!` 30.07–31.54). MMUI sends `ctxtChg Disclaimer` 0.6–1.9 s after that
   stop, in every boot. So the boot animation, not the GUI, sets the earliest Disclaimer time.
 - After the Disclaimer, MMUI stops `quicktranlogo` (`LoopLogo.ivf`, looped), which is already
   stopped. NATGUICTRL keeps showing the `Newlooplogo` surface until the GUI takes over.
+
+- `TranLogoEnd.ivf` leaves the screen for one of two reasons:
+  - The GUI framework hides `TRANLOGO_SURFACE` and `TRANLOGOEND_SURFACE` when a context without them
+    in `properties.visibleSurfaces` comes up. In stock only `IntroAnimation` lists them, so the
+    Disclaimer hides both.
+  - MMUI runs `kill -TERM $(cat /var/run/tranlogoend.pid)` when it gets `DisposeIntroVideo`
+    (`UIA_SYSTEM_OnDisposeIntroVideo` in `libjciuiasystem.so`, once `tranlogo` has exited). The
+    transition table accepts this event in all 24 `system` contexts, `HomeScreen` included.
+  - `IntroAnimation` has a transparent `customBgImage`; the Disclaimer has none, so the GUI paints its
+    default background (`common/images/background.png`) over the video. A GUI change that does not
+    paint the Disclaimer therefore shows only that background until Home (near black in a dark skin),
+    unless the Disclaimer context keeps both surfaces and a transparent `customBgImage`, and
+    `DisposeIntroVideo` is sent after the context ends.
 
 | IVF file | Frames |
 |---|---|
